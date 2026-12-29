@@ -75,7 +75,7 @@ export const MembersPage = {
     const stale = computed(() => !updatedAt.value || Date.now() - new Date(updatedAt.value) > 36 * 3600 * 1000);
 
     function csv() {
-      const lines = [['User', 'Group', 'Status', 'Last activity', 'Type', 'Wiki', 'Limit', 'Member since', 'Expires'],
+      const lines = [['User', 'Group', 'Status', 'Last activity', 'Type', 'Wiki', 'Inactive from', 'Member since', 'Expires'],
         ...found.value.map(row => [row.name, row.group, states[row.state], full(row.last), kinds[row.kind], row.wiki, full(row.due), full(row.since), full(row.expiry)])];
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map(line => line.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
@@ -87,7 +87,7 @@ export const MembersPage = {
     async function wikitext() {
       const lines = found.value.map(row => '|-\n| [[User:' + row.name + '|' + row.name + ']] || ' + groups.value[row.group].title + ' || ' + states[row.state] + ' || ' +
         (row.last ? date(row.last) + ' (' + row.wiki + ')' : '') + ' || ' + date(row.due) + ' || ' + date(row.since));
-      const text = '{| class="wikitable sortable"\n! User !! Group !! Status !! Last activity !! Limit !! Member since\n' + lines.join('\n') + '\n|}';
+      const text = '{| class="wikitable sortable"\n! User !! Group !! Status !! Last activity !! Inactive from !! Member since\n' + lines.join('\n') + '\n|}';
       try {
         await navigator.clipboard.writeText(text);
         copied.value = 'Copied.';
@@ -101,7 +101,7 @@ export const MembersPage = {
   <cdx-message v-if="stale" type="warning">{{ updatedAt ? 'Activity was last updated ' + ago(updatedAt) + ', so people may have been active since.' : 'The data has not been read yet.' }}</cdx-message>
   <cdx-field class="half">
     <template #label>Global group</template>
-    <template #description><template v-if="group">{{ ruleText(group) }} <a :href="meta(group.policy)">Policy</a></template><template v-else>Every group has its own limit.</template></template>
+    <template #description><template v-if="group">{{ ruleText(group) }} <a :href="meta(group.policy)">Policy</a></template><template v-else>How long someone can be inactive depends on the group.</template></template>
     <cdx-select v-model:selected="filters.group" :menu-items="groupItems"/>
   </cdx-field>
   <cdx-field is-fieldset>

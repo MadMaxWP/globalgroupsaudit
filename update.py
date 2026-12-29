@@ -27,14 +27,19 @@ def run(job, work):
 
 
 def update_members():
-    note, new = members.update()
-    # people who just joined shouldn't wait for the daily run. on the first run that's everyone
-    if new:
-        note += ". new: " + activity.update(new)
+    note, check = members.update()
+    # these shouldn't wait for the daily run. on the first run it's everyone
+    if check:
+        note += ". checked: " + activity.update(check)
     return note
 
 
-jobs = {"members": update_members, "activity": activity.update}
+def update_activity():
+    members.update_dates()
+    return activity.update()
+
+
+jobs = {"members": update_members, "activity": update_activity}
 
 if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in jobs:

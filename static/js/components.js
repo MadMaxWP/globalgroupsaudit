@@ -1,12 +1,12 @@
 import { computed } from 'vue';
-import { CdxButton, CdxMessage, CdxProgressBar, CdxTable } from './codex.js';
+import { CdxButton, CdxMessage, CdxProgressIndicator, CdxTable } from './codex.js';
 import { actionLink, date, full, inDays, kinds, shortDate, states, userLink } from './format.js';
 import { phone } from './router.js';
 
 export const Loading = {
   props: { error: Object, text: String },
-  components: { CdxMessage, CdxProgressBar },
-  template: `<cdx-message v-if="error" type="error">{{ error.message }}</cdx-message><div v-else class="loading"><cdx-progress-bar :aria-label="text"/><p class="small">{{ text }}</p></div>`
+  components: { CdxMessage, CdxProgressIndicator },
+  template: `<cdx-message v-if="error" type="error">{{ error.message }}</cdx-message><div v-else class="loading"><cdx-progress-indicator>{{ text }}</cdx-progress-indicator></div>`
 };
 
 const size = 50;

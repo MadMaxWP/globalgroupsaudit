@@ -6,7 +6,8 @@ const page = 'Steward requests/Permissions';
 export const srp = 'https://meta.wikimedia.org/wiki/Steward_requests/Permissions';
 
 const periods = { 6: 'six months', 12: 'a year', 24: 'two years' };
-const same = name => { const text = name.replace(/_/g, ' ').trim(); return text.charAt(0).toUpperCase() + text.slice(1); };
+// as written and with a capital, because not all letters that have one get it in mediawiki (like georgian)
+const spellings = name => { const text = name.replace(/_/g, ' ').trim(); return [text, text.charAt(0).toUpperCase() + text.slice(1)]; };
 
 const request = (name, text) => '==== ' + name + '@global ====\n{{Sr-request\n |status    = <!--don\'t change this line-->\n |domain    = global\n |user name = ' + name + '\n}}\n' + text + ' Thanks! -- ~~~~';
 
@@ -45,7 +46,7 @@ export async function readRequests(seconds) {
   const found = {};
   for (const [, inside] of text.replace(/<!--[\s\S]*?-->/g, '').matchAll(/\{\{\s*sr-request\s*\|([\s\S]*?)\n?\s*\}\}/gi)) {
     const field = name => (inside.match(new RegExp('(?:^|\\|)[ \\t]*' + name + '[ \\t]*=[ \\t]*([^|\\n]*)', 'i')) || ['', ''])[1].trim();
-    if (field('domain').toLowerCase() === 'global' && field('user name')) found[same(field('user name'))] = field('status').toLowerCase() || 'open';
+    if (field('domain').toLowerCase() === 'global' && field('user name')) for (const name of spellings(field('user name'))) found[name] = field('status').toLowerCase() || 'open';
   }
   return { at, found };
 }

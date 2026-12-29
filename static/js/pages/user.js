@@ -1,12 +1,12 @@
 import { computed, onMounted, ref } from 'vue';
 import { get } from '../api.js';
-import { CdxField, CdxMessage, CdxTypeaheadSearch } from '../codex.js';
-import { GroupNotes, Loading, PeopleTable } from '../components.js';
+import { CdxButton, CdxField, CdxMessage, CdxTypeaheadSearch } from '../codex.js';
+import { GroupNotes, Loading, PeopleTable, WikiTable } from '../components.js';
 import { actionLink, ago, crossActivity, full, guc, kinds, meta, rightsLog, userLink } from '../format.js';
 
 export const UserPage = {
   props: { name: String },
-  components: { CdxField, CdxMessage, CdxTypeaheadSearch, GroupNotes, Loading, PeopleTable },
+  components: { CdxButton, CdxField, CdxMessage, CdxTypeaheadSearch, GroupNotes, Loading, PeopleTable, WikiTable },
   setup(props) {
     const shownName = props.name.replace(/_/g, ' ');
     document.title = (shownName || 'User lookup') + ' - Global groups audit';
@@ -21,6 +21,17 @@ export const UserPage = {
     const notes = computed(() => data.value.groups.filter(row => ['due', 'soon'].includes(row.state)).flatMap(row => row.rule.notes));
     const nothing = { deleted: 'none found, or not looked up', interface: 'none in the last 400 days', sysop: 'none in the last 400 days' };
 
+    const live = ref(null), checking = ref(false), problem = ref('');
+    async function check() {
+      checking.value = true;
+      problem.value = '';
+      try { live.value = await get('check/' + encodeURIComponent(data.value.name), 'POST'); } catch (e) { problem.value = e.message; }
+      checking.value = false;
+    }
+    const quiet = computed(() => live.value.wikis.filter(row => !row.edit && !row.log).length);
+    // these groups only count some of what a user does
+    const special = computed(() => data.value.groups.some(row => row.rule.counts.some(kind => ['interface', 'sysop'].includes(kind))));
+
     let text = '';
     async function look(value) {
       text = value;
@@ -30,7 +41,7 @@ export const UserPage = {
         if (text === value) results.value = names.map(name => ({ value: name, label: name, url: userLink(name) }));
       } catch (e) { results.value = []; }
     }
-    return { actionLink, ago, crossActivity, data, error, guc, full, groups, kinds, look, meta, nothing, notes, results, rightsLog, shownName };
+    return { actionLink, ago, check, checking, crossActivity, data, error, guc, full, groups, kinds, live, look, meta, nothing, notes, problem, quiet, results, rightsLog, shownName, special };
   },
   template: `
 <cdx-field>
@@ -55,6 +66,20 @@ export const UserPage = {
     </li>
   </ul>
   <p v-if="data.checked" class="small">Checked <span :title="full(data.checked)">{{ ago(data.checked) }}</span><template v-if="data.wiki_count"> on {{ data.missing.length ? (data.wiki_count - data.missing.length) + ' of the ' + data.wiki_count : 'all ' + data.wiki_count }} wikis with an account</template>. Deleted edits are only looked up for people who are inactive or will be within 60 days.</p>
+  <template v-if="data.live">
+  <h3>All wikis</h3>
+  <p>Read the last edit and log action of this user from every wiki now.<template v-if="special"> Any edit or log action is shown, also when it does not count for the group.</template></p>
+  <div class="bar">
+    <cdx-button :disabled="checking" @click="check">Check all wikis now</cdx-button>
+    <span role="status">{{ checking ? 'Checking…' : live && !problem ? 'Checked ' + ago(live.at) + '.' : '' }}</span>
+  </div>
+  <cdx-message v-if="problem" type="error">{{ problem }}</cdx-message>
+  <template v-if="live">
+    <cdx-message v-if="live.failed.length || live.unlisted" type="warning">Could not read {{ live.failed.length + live.unlisted }} of {{ live.wiki_count }} wikis<template v-if="live.failed.length">: {{ live.failed.slice(0, 20).join(', ') }}<template v-if="live.failed.length > 20"> and more</template></template>.</cdx-message>
+    <wiki-table :key="live.at" :data="live"/>
+    <p v-if="quiet" class="small">{{ quiet === 1 ? "1 more wiki has" : quiet + " more wikis have" }} an account but no edits or log actions.</p>
+  </template>
+  </template>
 </section>
 <cdx-message v-else-if="error && error.status === 404" type="warning">“{{ shownName }}” is not in an audited group.</cdx-message>
 <loading v-else-if="shownName" :error="error" text="Looking up the user…"/>`

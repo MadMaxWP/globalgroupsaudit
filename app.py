@@ -75,6 +75,7 @@ def answer(data):
 
 
 @app.get("/")
+@app.get("/requests")
 @app.get("/about")
 def simple_page():
     return page()

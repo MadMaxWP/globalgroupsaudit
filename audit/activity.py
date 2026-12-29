@@ -3,8 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 from audit import replicas, store
-from audit.groups import near_days
-from audit.status import status
+from audit.groups import groups, interface_days, near_days
+from audit.status import is_excluded, status
 
 workers = 4
 # wikis one connection reads before the next set
@@ -25,6 +25,21 @@ WHERE u.user_name IN ({names})
 deleted = """
 SELECT u.user_name, (SELECT d.ar_timestamp FROM `{db}`.archive_userindex d
     WHERE d.ar_actor = a.actor_id ORDER BY d.ar_timestamp DESC LIMIT 1)
+FROM `{db}`.user u JOIN `{db}`.actor a ON a.actor_user = u.user_id
+WHERE u.user_name IN ({names}) AND (u.user_editcount IS NULL OR u.user_editcount > 0)
+"""
+# the interface is the mediawiki namespace, and with this right also other people's scripts.
+# only reads back to {since}, so someone with many other edits doesn't take forever
+interface = """
+SELECT u.user_name,
+  (SELECT r.rev_timestamp FROM `{db}`.revision_userindex r JOIN `{db}`.page p ON p.page_id = r.rev_page
+    WHERE r.rev_actor = a.actor_id AND r.rev_timestamp > '{since}' AND (p.page_namespace = 8
+      OR (p.page_namespace = 2 AND p.page_title REGEXP '[.](css|js|json)$'
+        AND SUBSTRING_INDEX(p.page_title, '/', 1) <> REPLACE(u.user_name, ' ', '_')))
+    ORDER BY r.rev_timestamp DESC LIMIT 1),
+  (SELECT d.ar_timestamp FROM `{db}`.archive_userindex d
+    WHERE d.ar_actor = a.actor_id AND d.ar_timestamp > '{since}' AND d.ar_namespace = 8
+    ORDER BY d.ar_timestamp DESC LIMIT 1)
 FROM `{db}`.user u JOIN `{db}`.actor a ON a.actor_user = u.user_id
 WHERE u.user_name IN ({names}) AND (u.user_editcount IS NULL OR u.user_editcount > 0)
 """
@@ -88,12 +103,18 @@ def newest(best, name, kind, value, wiki):
 
 def keep_old(row, old, failed):
     # a wiki that didn't answer may still have the newest action we knew about
-    for kind in ("edit", "log", "created", "deleted"):
+    for kind in ("edit", "log", "created", "deleted", "interface"):
         then, wiki = old.get(f"last_{kind}"), old.get(f"last_{kind}_wiki")
         if then and wiki in failed and (not row[f"last_{kind}"] or then > row[f"last_{kind}"]):
             row |= {f"last_{kind}": then, f"last_{kind}_wiki": wiki}
             if kind == "log":
                 row["last_log_type"] = old["last_log_type"]
+
+
+def read_for(some, sql, people, sets):
+    # one more query, only for some people and only on their wikis
+    theirs = {wiki: names for wiki, all_names in people.items() if (names := [name for name in all_names if name in some])}
+    return read(sql, theirs, [wikis for group in sets if (wikis := [wiki for wiki in group if wiki in theirs])])
 
 
 def update(only=None):
@@ -123,9 +144,23 @@ def update(only=None):
         for name in people[wiki]:
             missing[name].add(wiki)
 
+    editors = {row["name"] for row in members if "interface" in groups[row["grp"]]["counts"] and not is_excluded(row["grp"], row["name"])}
+    if editors:
+        since = (now - timedelta(days=interface_days)).strftime("%Y%m%d%H%M%S")
+        found, bad = read_for(editors, interface.replace("{since}", since), people, sets)
+        for wiki, some in found.items():
+            for name, *times in some:
+                for then in times:
+                    newest(best, name, "interface", then, wiki)
+        for wiki in bad:
+            for name in editors & set(people[wiki]):
+                missing[name].add(wiki)
+        failed |= bad
+
     def row_for(name):
-        row = {"user_id": ids[name], "checked_at": now, "missing": ",".join(sorted(missing[name])) or None}
-        for kind in ("edit", "log", "created", "deleted"):
+        row = {"user_id": ids[name], "checked_at": now, "missing": ",".join(sorted(missing[name])) or None,
+               "interface_at": now if name in editors else None}
+        for kind in ("edit", "log", "created", "deleted", "interface"):
             then, wiki, extra = best[name].get(kind, (None, None, None))
             row |= {f"last_{kind}": replicas.when(then), f"last_{kind}_wiki": wiki}
             if kind == "log":
@@ -134,17 +169,16 @@ def update(only=None):
         return row
 
     # deleted edits only matter for people who are about to be due
-    near = {row["name"] for row in members
-            if (due := status(row["grp"], row["name"], row["since"], row_for(row["name"]), now)["due"]) is None
-            or due < now + timedelta(days=near_days)}
+    near = {row["name"] for row in members if "edit" in groups[row["grp"]]["counts"]
+            and ((due := status(row["grp"], row["name"], row["since"], row_for(row["name"]), now)["due"]) is None
+                 or due < now + timedelta(days=near_days))}
     if near:
-        theirs = {wiki: some for wiki, names in people.items() if (some := [name for name in names if name in near])}
-        found, bad = read(deleted, theirs, [some for wikis in sets if (some := [wiki for wiki in wikis if wiki in theirs])])
+        found, bad = read_for(near, deleted, people, sets)
         for wiki, some in found.items():
             for name, then in some:
                 newest(best, name, "deleted", then, wiki)
         for wiki in bad:
-            for name in theirs[wiki]:
+            for name in near & set(people[wiki]):
                 missing[name].add(wiki)
         failed |= bad
 
@@ -156,6 +190,8 @@ def update(only=None):
             [[row[column] for column in columns] for row in rows])
         cursor.executemany("REPLACE INTO wikis (name, url) VALUES (%s, %s)", list(urls.items()))
     note = f"{len(ids)} users on {len(people)} wikis, {len(near)} checked for deleted edits"
+    if editors:
+        note += f", {len(editors)} for interface edits"
     if unlisted:
         note += f". not on the replicas: {', '.join(sorted(unlisted))}"
     if failed:

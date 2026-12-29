@@ -12,7 +12,7 @@ now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 
 def member(name, days, group="global-ipblock-exempt"):
     row = {f"last_{kind}{end}": None for kind in site.kinds for end in ("", "_wiki")}
-    return row | {"name": name, "grp": group, "since": None, "expiry": None, "missing": None, "checked_at": now, "interface_at": None, "sysop_at": None, "last_sysop_type": None, "wiki_count": 3,
+    return row | {"name": name, "grp": group, "since": None, "expiry": None, "missing": None, "checked_at": now, "interface_at": None, "sysop_at": None, "last_sysop_type": None, "wiki_count": 3, "locked": 0,
                   "last_log_type": None, "last_edit": now - timedelta(days=days), "last_edit_wiki": "enwiki"}
 
 
@@ -33,6 +33,12 @@ class Site(unittest.TestCase):
                          [("Late one", "due"), ("Late one", "due"), ("Almost", "soon"), ("Active one", "active")])
         self.assertEqual(found["wikis"], {"enwiki": "https://en.wikipedia.org"})
         self.assertIn("activity", found["updated"])
+
+    def test_account_state(self):
+        rows = [member("Renamed user 1a2b", 5), member("Some one", 5) | {"locked": 1}, member("Unrenamed user", 5)]
+        with mock.patch.object(site, "load", lambda: (rows, {}, [])):
+            found = {row["name"]: (row["vanished"], row["locked"]) for row in self.get("/api/people").json["people"]}
+        self.assertEqual(found, {"Renamed user 1a2b": (True, False), "Some one": (False, True), "Unrenamed user": (False, False)})
 
     def test_apart(self):
         apart = {group["key"]: group["notes"] for group in self.get("/api/people").json["groups"] if group["apart"]}

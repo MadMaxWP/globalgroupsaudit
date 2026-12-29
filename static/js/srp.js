@@ -11,11 +11,11 @@ const same = name => { const text = name.replace(/_/g, ' ').trim(); return text.
 export function message(row, rule, wikis) {
   // enwiki is written enwikipedia there
   const wiki = row.wiki && (wikis[row.wiki] || '').endsWith('.wikipedia.org') ? row.wiki.replace(/wiki$/, 'wikipedia') : row.wiki;
-  const byInterface = rule.counts.includes('interface');
-  const what = byInterface ? 'Last interface edit' : row.kind === 'deleted' ? 'Last edit (now deleted)' : rule.counts.includes('log') ? 'Last visible action' : 'Last visible edit';
+  const special = rule.counts.includes('interface') ? 'interface edit' : rule.counts.includes('sysop') ? 'global sysop action' : '';
+  const what = special ? 'Last ' + special : row.kind === 'deleted' ? 'Last edit (now deleted)' : rule.counts.includes('log') ? 'Last visible action' : 'Last visible edit';
   const last = row.last
     ? what + ' more than ' + (periods[rule.months] || rule.months + ' months') + ' ago at ' + row.last.slice(11, 16) + ', ' + date(row.last) + ' (UTC) on ' + wiki + '.'
-    : byInterface ? 'No interface edits in the last year.' : 'No visible activity was found.';
+    : special ? 'No ' + special + 's in the last year.' : 'No visible activity was found.';
   return '==== ' + row.name + '@global ====\n{{Sr-request\n |status    = <!--don\'t change this line-->\n |domain    = global\n |user name = ' + row.name + '\n}}\n' +
     last + '\nPer the [[' + rule.policy_link + '|policy]], ' + rule.right + ' rights should be removed. Thanks! -- ~~~~';
 }

@@ -35,6 +35,8 @@ footer p { margin: 0; }
 .message { margin: 8px 0; padding: 12px; border: 1px solid var(--border-color-subtle, #c8ccd1); background: var(--background-color-neutral-subtle, #f8f9fa); font-size: .875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pager { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
 .cdx-message { margin: 0 0 20px; }
+.notes { margin-top: 12px; }
+.notes p, .notes ul { margin: 0; }
 .uname { display: inline-block; min-width: 5.5em; font-weight: 700; overflow-wrap: anywhere; }
 .due { color: var(--color-error, #bf3c2c); }
 .soon { color: var(--color-warning, #886425); }

@@ -14,12 +14,13 @@ def when(value):
     return datetime.strptime(value[:14], "%Y%m%d%H%M%S") if value else None
 
 
-def connect(wiki):
+def connect(wiki, clusters=("analytics", "web")):
     # some servers refuse our login on one of the two clusters, so try both
+    first, second = clusters
     try:
-        return toolforge.connect(wiki, cluster="analytics", connect_timeout=10, read_timeout=300)
+        return toolforge.connect(wiki, cluster=first, connect_timeout=10, read_timeout=300)
     except Exception:
-        return toolforge.connect(wiki, cluster="web", connect_timeout=10, read_timeout=300)
+        return toolforge.connect(wiki, cluster=second, connect_timeout=10, read_timeout=300)
 
 
 @contextmanager

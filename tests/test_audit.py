@@ -1,7 +1,9 @@
+import json
 import unittest
 from datetime import datetime
+from unittest import mock
 
-from audit import activity, rights, sysops
+from audit import activity, members, rights, sysops
 from audit.status import add_months, status
 
 now = datetime(2026, 12, 29, 12)
@@ -64,6 +66,40 @@ class Rights(unittest.TestCase):
                          ({"global-ipblock-exempt"}, {"global-ipblock-exempt"}))
         new = 'a:4:{s:9:"oldGroups";a:0:{}s:9:"newGroups";a:1:{i:0;s:18:"abusefilter-helper";}s:11:"oldMetadata";a:0:{}s:11:"newMetadata";a:1:{i:0;a:1:{s:6:"expiry";N;}}}'
         self.assertEqual(rights.read_groups(new), (set(), {"abusefilter-helper"}))
+
+
+class Dates(unittest.TestCase):
+    def test_list_with_gaps(self):
+        raw = 'a:2:{s:9:"oldGroups";a:1:{i:0;s:17:"global-rollbacker";}s:9:"newGroups";a:2:{i:0;s:17:"global-rollbacker";i:4;s:12:"global-sysop";}}'
+        self.assertEqual(rights.read_groups(raw), ({"global-rollbacker"}, {"global-rollbacker", "global-sysop"}))
+
+    def test_old_name_of_two_people(self):
+        def rename(when, old, new):
+            return [when, "CentralAuth/" + new, json.dumps({"olduser": old, "newuser": new})]
+
+        def grant(when, name):
+            return [when, name, json.dumps({"oldGroups": [], "newGroups": ["global-sysop"]})]
+
+        renames = [rename("20201226000000", "NV", "Renvoy"), rename("20210630000000", "Other", "NV")]
+        grants = [grant("20190101000000", "NV"), grant("20220101000000", "NV"), grant("20180101000000", "Other")]
+
+        def answer(connection, sql, names):
+            return [row for row in (renames if "gblrename" in sql else grants) if row[1] in names]
+
+        with mock.patch.object(rights.replicas, "open"), mock.patch.object(rights.replicas, "in_batches", answer):
+            found = rights.since_dates(["Renvoy", "NV"])
+        self.assertEqual(found["Renvoy"]["global-sysop"].year, 2019)
+        self.assertEqual(found["NV"]["global-sysop"].year, 2022)
+
+
+class Hourly(unittest.TestCase):
+    def test_who_is_checked_again(self):
+        row = {"grp": "global-rollbacker", "name": "A", "since": None, "checked_at": now, "missing": None}
+        self.assertFalse(members.needs_check(row | {"last_edit": now}, now))
+        self.assertTrue(members.needs_check(row | {"last_edit": datetime(2020, 1, 1)}, now))
+        self.assertTrue(members.needs_check(row | {"last_edit": datetime(2020, 1, 1), "missing": "enwiki"}, now))
+        self.assertFalse(members.needs_check(row | {"last_edit": now, "missing": "enwiki"}, now))
+        self.assertTrue(members.needs_check(row | {"checked_at": None}, now))
 
 
 class KeepOld(unittest.TestCase):

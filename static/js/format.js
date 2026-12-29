@@ -3,8 +3,13 @@
 const exact = new Intl.RelativeTimeFormat('en');
 const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 
-export const date = at => (at ? at.slice(0, 10) : '');
-export const full = at => (at ? at.replace('T', ' ').replace('Z', ' UTC') : '');
+const format = month => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' });
+const long = format('long'), short = format('short');
+export const date = at => (at ? long.format(new Date(at)) : '');
+export const shortDate = at => (at ? short.format(new Date(at)) : '');
+export const full = at => (at ? date(at) + ', ' + at.slice(11, 16) + ' UTC' : '');
+// for files, where dates have to sort
+export const plain = at => (at ? at.replace('T', ' ').replace('Z', '') : '');
 export const number = n => n.toLocaleString('en');
 
 export function ago(at) {
@@ -42,5 +47,8 @@ export function actionLink(name, kind, wiki, wikis) {
   if (!wikis[wiki]) return null;
   if (kind === 'edit') return wikis[wiki] + '/wiki/' + title('Special:Contributions/' + name);
   if (kind === 'log') return wikis[wiki] + '/wiki/' + title('Special:Log/' + name);
+  if (kind === 'created') return wikis[wiki] + '/wiki/Special:Log?type=newusers&user=' + encodeURIComponent(name);
+  // only admins can open this one
+  if (kind === 'deleted') return wikis[wiki] + '/wiki/' + title('Special:DeletedContributions/' + name);
   return null;
 }

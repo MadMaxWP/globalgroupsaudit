@@ -54,7 +54,7 @@ export const UserPage = {
       <template v-else>{{ nothing[action.kind] || 'none found' }}</template>
     </li>
   </ul>
-  <p v-if="data.checked" class="small">Checked <span :title="full(data.checked)">{{ ago(data.checked) }}</span>. Deleted edits are only looked up for people who are inactive or will be within 60 days.</p>
+  <p v-if="data.checked" class="small">Checked <span :title="full(data.checked)">{{ ago(data.checked) }}</span><template v-if="data.wiki_count"> on {{ data.missing.length ? (data.wiki_count - data.missing.length) + ' of the ' + data.wiki_count : 'all ' + data.wiki_count }} wikis with an account</template>. Deleted edits are only looked up for people who are inactive or will be within 60 days.</p>
 </section>
 <cdx-message v-else-if="error && error.status === 404" type="warning">“{{ shownName }}” is not in an audited group.</cdx-message>
 <loading v-else-if="shownName" :error="error" text="Looking up the user…"/>`

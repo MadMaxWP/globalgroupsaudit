@@ -106,9 +106,17 @@ def everyone():
     return with_wikis({"groups": [rule(key) for key in groups], "people": rows, "updated": updated()}, [row["wiki"] for row in rows])
 
 
-def user(name):
+def tidy(name):
     name = name.replace("_", " ").strip()
-    name = name[:1].upper() + name[1:]
+    return name[:1].upper() + name[1:]
+
+
+def is_member(name):
+    return any(row["name"] == name for row in load()[0])
+
+
+def user(name):
+    name = tidy(name)
     rows = [row for row in load()[0] if row["name"] == name]
     if not rows:
         return None

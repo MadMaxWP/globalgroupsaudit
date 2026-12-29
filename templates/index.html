@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Global groups audit</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/svg+xml" href="{{ static }}/logo.svg">
 <link rel="stylesheet" href="{{ assets.tokens }}">
 <link rel="stylesheet" href="{{ assets.dark }}" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="{{ assets.codex_css }}">
@@ -14,7 +14,7 @@
 </script>
 </head>
 <body>
-<div id="app" data-commit="{{ commit }}"><p class="boot">Loading…</p></div>
+<div id="app" data-logo="{{ static }}/logo.svg" data-commit="{{ commit }}"><p class="boot">Loading…</p></div>
 <noscript><p class="boot">This tool needs JavaScript.</p></noscript>
 <script type="module" src="{{ static }}/js/main.js"></script>
 <script>

@@ -1,12 +1,13 @@
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { get } from '../api.js';
-import { CdxButton, CdxField, CdxMessage, CdxTypeaheadSearch } from '../codex.js';
-import { GroupNotes, Loading, PeopleTable, WikiTable } from '../components.js';
+import { CdxAccordion, CdxButton, CdxField, CdxMessage, CdxTypeaheadSearch } from '../codex.js';
+import { GroupNotes, Loading, PeopleTable, RequestText, WikiTable } from '../components.js';
 import { accountText, actionLink, ago, crossActivity, full, guc, kinds, meta, rightsLog, userLink } from '../format.js';
+import { goneMessage, srp, useRequests } from '../srp.js';
 
 export const UserPage = {
   props: { name: String },
-  components: { CdxButton, CdxField, CdxMessage, CdxTypeaheadSearch, GroupNotes, Loading, PeopleTable, WikiTable },
+  components: { CdxAccordion, CdxButton, CdxField, CdxMessage, CdxTypeaheadSearch, GroupNotes, Loading, PeopleTable, RequestText, WikiTable },
   setup(props) {
     const shownName = props.name.replace(/_/g, ' ');
     document.title = (shownName || 'User lookup') + ' - Global groups audit';
@@ -20,6 +21,10 @@ export const UserPage = {
     // notes only matter when someone looks inactive
     const notes = computed(() => data.value.groups.filter(row => ['due', 'soon'].includes(row.state)).flatMap(row => row.rule.notes));
     const nothing = { deleted: 'none found, or not looked up', interface: 'none in the last 400 days', sysop: 'none in the last 400 days' };
+
+    const { check: checkRequests, problem: requestProblem, requests } = useRequests();
+    const requestOpen = ref(false);
+    watch(requestOpen, open => { if (open && !requests.value) checkRequests(); });
 
     const live = ref(null), checking = ref(false), problem = ref('');
     async function check() {
@@ -41,7 +46,7 @@ export const UserPage = {
         if (text === value) results.value = names.map(name => ({ value: name, label: name, url: userLink(name) }));
       } catch (e) { results.value = []; }
     }
-    return { accountText, actionLink, ago, check, checking, crossActivity, data, error, guc, full, groups, kinds, live, look, meta, nothing, notes, problem, quiet, results, rightsLog, shownName, special };
+    return { accountText, actionLink, ago, check, checking, crossActivity, data, error, guc, full, goneMessage, groups, kinds, live, look, meta, nothing, notes, problem, quiet, requestOpen, requestProblem, requests, results, rightsLog, shownName, special, srp };
   },
   template: `
 <cdx-field>
@@ -59,6 +64,12 @@ export const UserPage = {
   <cdx-message v-if="accountText(data.groups[0])" type="warning">{{ accountText(data.groups[0]) }}</cdx-message>
   <people-table caption="Global groups" :people="data.groups" :wikis="data.wikis" :groups="groups" hide-name/>
   <group-notes :notes="notes"/>
+  <cdx-accordion v-if="accountText(data.groups[0])" v-model="requestOpen" separation="outline">
+    <template #title>Removal request</template>
+    <p>To paste at the end of <a :href="srp + '#Removal_of_access'">Removal of access</a> on SRP.</p>
+    <p v-if="requestProblem">{{ requestProblem }}</p>
+    <request-text :name="data.name" :text="goneMessage(data.groups)" :requests="requests"/>
+  </cdx-accordion>
   <h3>Latest activity</h3>
   <ul>
     <li v-for="action in data.actions" :key="action.kind">{{ kinds[action.kind] }}:

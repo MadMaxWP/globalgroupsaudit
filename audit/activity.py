@@ -2,46 +2,48 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
-from audit import replicas, store, sysops
+import pymysql
+
+from audit import manywikis, replicas, store, sysops
 from audit.groups import groups, near_days, special_days
 from audit.status import is_excluded, status
 
 kinds = ("edit", "log", "created", "deleted", "interface", "sysop")
 workers = 4
-# wikis one connection reads before the next set
-set_size = 20
+wikis_per_query = 100
+names_per_query = 2000
 
 # user_editcount also counts deleted edits, so 0 means there is nothing to look for.
 # order by and limit 1 stop at the newest row, max() reads all of them on the replicas
 visible = """
-SELECT u.user_name,
-  IF(u.user_editcount = 0, NULL, (SELECT r.rev_timestamp FROM `{db}`.revision_userindex r
+SELECT '{wiki}', u.user_name,
+  IF(u.user_editcount = 0, NULL, (SELECT r.rev_timestamp FROM `{wiki}_p`.revision_userindex r
     WHERE r.rev_actor = a.actor_id ORDER BY r.rev_timestamp DESC LIMIT 1)),
-  (SELECT CONCAT(l.log_timestamp, l.log_type) FROM `{db}`.logging_userindex l
+  (SELECT CONCAT(l.log_timestamp, l.log_type) FROM `{wiki}_p`.logging_userindex l
     WHERE l.log_actor = a.actor_id AND l.log_type <> 'newusers' ORDER BY l.log_timestamp DESC LIMIT 1),
   u.user_registration
-FROM `{db}`.user u JOIN `{db}`.actor a ON a.actor_user = u.user_id
+FROM `{wiki}_p`.user u LEFT JOIN `{wiki}_p`.actor a ON a.actor_user = u.user_id
 WHERE u.user_name IN ({names})
 """
 deleted = """
-SELECT u.user_name, (SELECT d.ar_timestamp FROM `{db}`.archive_userindex d
+SELECT '{wiki}', u.user_name, (SELECT d.ar_timestamp FROM `{wiki}_p`.archive_userindex d
     WHERE d.ar_actor = a.actor_id ORDER BY d.ar_timestamp DESC LIMIT 1)
-FROM `{db}`.user u JOIN `{db}`.actor a ON a.actor_user = u.user_id
+FROM `{wiki}_p`.user u JOIN `{wiki}_p`.actor a ON a.actor_user = u.user_id
 WHERE u.user_name IN ({names}) AND (u.user_editcount IS NULL OR u.user_editcount > 0)
 """
 # the interface is the mediawiki namespace, and with this right also other people's scripts.
 # only reads back to {since}, so someone with many other edits doesn't take forever
 interface = """
-SELECT u.user_name,
-  (SELECT r.rev_timestamp FROM `{db}`.revision_userindex r JOIN `{db}`.page p ON p.page_id = r.rev_page
+SELECT '{wiki}', u.user_name,
+  (SELECT r.rev_timestamp FROM `{wiki}_p`.revision_userindex r JOIN `{wiki}_p`.page p ON p.page_id = r.rev_page
     WHERE r.rev_actor = a.actor_id AND r.rev_timestamp > '{since}' AND (p.page_namespace = 8
       OR (p.page_namespace = 2 AND p.page_title REGEXP '[.](css|js|json)$'
         AND SUBSTRING_INDEX(p.page_title, '/', 1) <> REPLACE(u.user_name, ' ', '_')))
     ORDER BY r.rev_timestamp DESC LIMIT 1),
-  (SELECT d.ar_timestamp FROM `{db}`.archive_userindex d
+  (SELECT d.ar_timestamp FROM `{wiki}_p`.archive_userindex d
     WHERE d.ar_actor = a.actor_id AND d.ar_timestamp > '{since}' AND d.ar_namespace = 8
     ORDER BY d.ar_timestamp DESC LIMIT 1)
-FROM `{db}`.user u JOIN `{db}`.actor a ON a.actor_user = u.user_id
+FROM `{wiki}_p`.user u JOIN `{wiki}_p`.actor a ON a.actor_user = u.user_id
 WHERE u.user_name IN ({names}) AND (u.user_editcount IS NULL OR u.user_editcount > 0)
 """
 
@@ -55,48 +57,15 @@ def accounts(names):
     return found
 
 
-def make_sets(wikis):
-    # wikis on the same server can share a connection
-    slices, urls, closed = defaultdict(list), {}, set()
+def by_server(wikis):
+    servers, urls = defaultdict(list), {}
     with replicas.open("meta") as meta:
-        for wiki, server, url, is_closed in replicas.rows(meta, "SELECT dbname, slice, url, is_closed FROM wiki"):
+        for wiki, server, url in replicas.rows(meta, "SELECT dbname, slice, url FROM wiki"):
             if wiki in wikis:
-                if is_closed:
-                    closed.add(wiki)
-                slices[server].append(wiki)
+                servers[server].append(wiki)
                 if url:
                     urls[wiki] = url
-    return [group[i:i + set_size] for group in slices.values() for i in range(0, len(group), set_size)], urls, closed
-
-
-def read_set(sql, wikis, people):
-    connection, found, failed = None, {}, {}
-    try:
-        for wiki in wikis:
-            for attempt in (1, 2):
-                try:
-                    connection = connection or replicas.connect(wiki)
-                    found[wiki] = replicas.in_batches(connection, sql.replace("{db}", wiki + "_p"), people[wiki])
-                    break
-                except Exception as error:
-                    if connection is not None:
-                        connection.close()
-                        connection = None
-                    if attempt == 2:
-                        failed[wiki] = str(error)
-    finally:
-        if connection is not None:
-            connection.close()
-    return found, failed
-
-
-def read(sql, people, sets):
-    found, failed = {}, {}
-    with ThreadPoolExecutor(workers) as pool:
-        for some, bad in pool.map(lambda wikis: read_set(sql, wikis, people), sets):
-            found |= some
-            failed |= bad
-    return found, failed
+    return servers, urls
 
 
 def newest(best, name, kind, value, wiki):
@@ -114,10 +83,15 @@ def keep_old(row, old, failed):
                 row[f"last_{kind}_type"] = old[f"last_{kind}_type"]
 
 
-def read_for(some, sql, people, sets):
-    # one more query, only for some people and only on their wikis
-    theirs = {wiki: names for wiki, all_names in people.items() if (names := [name for name in all_names if name in some])}
-    return read(sql, theirs, [wikis for group in sets if (wikis := [wiki for wiki in group if wiki in theirs])])
+def read(sql, people, servers, some=None):
+    # some: only these people, on their wikis
+    if some is not None:
+        people = {wiki: names for wiki, everyone in people.items() if (names := [name for name in everyone if name in some])}
+    here = {server: [wiki for wiki in wikis if wiki in people] for server, wikis in servers.items()}
+    with ThreadPoolExecutor(workers) as pool:
+        return manywikis.read_all(
+            pool, sql, manywikis.plan(here, people, wikis_per_query, names_per_query),
+            clusters=("analytics", "web"), seconds=120, tries=2, leave_out=manywikis.not_there + manywikis.too_slow)
 
 
 def update(only=None):
@@ -133,9 +107,9 @@ def update(only=None):
         return "nobody to check"
 
     people = accounts(ids)
-    sets, urls, closed = make_sets(people)
-    unlisted = set(people) - {wiki for group in sets for wiki in group}
-    found, failed = read(visible, people, sets)
+    servers, urls = by_server(people)
+    unlisted = set(people) - {wiki for wikis in servers.values() for wiki in wikis}
+    found, failed = read(visible, people, servers)
     best = {name: {} for name in ids}
     for wiki, some in found.items():
         for name, edit, log, created in some:
@@ -157,7 +131,7 @@ def update(only=None):
     since = (now - timedelta(days=special_days)).strftime("%Y%m%d%H%M%S")
     editors = who_counts("interface")
     if editors:
-        found, bad = read_for(editors, interface.replace("{since}", since), people, sets)
+        found, bad = read(interface.replace("{since}", since), people, servers, editors)
         for wiki, some in found.items():
             for name, *times in some:
                 for then in times:
@@ -173,15 +147,14 @@ def update(only=None):
         for row in members:
             global_groups[row["name"]].add(row["grp"])
         try:
-            # closed wikis aren't in the list, but global sysops still clean up there
-            theirs = sysops.wikis() | closed
-        except (OSError, ValueError, KeyError, IndexError) as error:
+            theirs = sysops.wikis(people)
+        except (pymysql.MySQLError, OSError, ValueError) as error:
             # they stay incomplete with what was known, and the hourly job tries again
             failed["global sysop wikis"] = str(error)
             admins, not_looked = set(), admins
         else:
             sql = sysops.actions.replace("{since}", since).replace("{now}", now.strftime("%Y%m%d%H%M%S"))
-            found, bad = read_for(admins, sql, {wiki: names for wiki, names in people.items() if wiki in theirs}, sets)
+            found, bad = read(sql, {wiki: people[wiki] for wiki in theirs}, servers, admins)
             for wiki, some in found.items():
                 for row in some:
                     name, values = sysops.used(row, global_groups[row[0]])
@@ -212,7 +185,7 @@ def update(only=None):
             and ((due := status(row["grp"], row["name"], row["since"], row_for(row["name"]), now)["due"]) is None
                  or due < now + timedelta(days=near_days))}
     if near:
-        found, bad = read_for(near, deleted, people, sets)
+        found, bad = read(deleted, people, servers, near)
         for wiki, some in found.items():
             for name, then in some:
                 newest(best, name, "deleted", then, wiki)

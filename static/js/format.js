@@ -50,7 +50,6 @@ export function actionLink(name, kind, wiki, wikis) {
   if (kind === 'edit') return wikis[wiki] + '/wiki/' + title('Special:Contributions/' + name);
   if (kind === 'log') return wikis[wiki] + '/wiki/' + title('Special:Log/' + name);
   if (kind === 'created') return wikis[wiki] + '/wiki/Special:Log?type=newusers&user=' + encodeURIComponent(name);
-  // only admins can open this one
-  if (kind === 'deleted') return wikis[wiki] + '/wiki/' + title('Special:DeletedContributions/' + name);
+  // no link for deleted edits, only admins could open it
   return null;
 }

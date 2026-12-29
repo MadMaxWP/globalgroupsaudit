@@ -142,8 +142,12 @@ def update(only=None):
             for kind, value in (("edit", edit), ("log", log), ("created", created)):
                 newest(best, name, kind, value, wiki)
 
-    missing = defaultdict(set)
-    for wiki in failed:
+    missing, wiki_count = defaultdict(set), defaultdict(int)
+    for names in people.values():
+        for name in names:
+            wiki_count[name] += 1
+    # a wiki that isn't on the replicas yet can't be read either
+    for wiki in unlisted | set(failed):
         for name in people[wiki]:
             missing[name].add(wiki)
 
@@ -163,7 +167,7 @@ def update(only=None):
                 missing[name].add(wiki)
         failed |= bad
 
-    admins = who_counts("sysop")
+    admins, not_looked = who_counts("sysop"), set()
     if admins:
         global_groups = defaultdict(set)
         for row in members:
@@ -172,10 +176,9 @@ def update(only=None):
             # closed wikis aren't in the list, but global sysops still clean up there
             theirs = sysops.wikis() | closed
         except (OSError, ValueError, KeyError, IndexError) as error:
-            # without the list nobody can be called inactive
+            # they stay incomplete with what was known, and the hourly job tries again
             failed["global sysop wikis"] = str(error)
-            for name in admins:
-                missing[name].add("metawiki")
+            admins, not_looked = set(), admins
         else:
             sql = sysops.actions.replace("{since}", since).replace("{now}", now.strftime("%Y%m%d%H%M%S"))
             found, bad = read_for(admins, sql, {wiki: names for wiki, names in people.items() if wiki in theirs}, sets)
@@ -191,13 +194,17 @@ def update(only=None):
 
     def row_for(name):
         row = {"user_id": ids[name], "checked_at": now, "missing": ",".join(sorted(missing[name])) or None,
-               "interface_at": now if name in editors else None, "sysop_at": now if name in admins else None}
+               "interface_at": now if name in editors else None, "sysop_at": now if name in admins else None,
+               "wiki_count": wiki_count[name]}
         for kind in kinds:
             then, wiki, extra = best[name].get(kind, (None, None, None))
             row |= {f"last_{kind}": replicas.when(then), f"last_{kind}_wiki": wiki}
             if kind in ("log", "sysop"):
                 row[f"last_{kind}_type"] = extra
-        keep_old(row, old.get(ids[name], {}), missing[name])
+        before = old.get(ids[name], {})
+        keep_old(row, before, missing[name])
+        if name in not_looked:
+            row |= {column: before.get(column) for column in ("last_sysop", "last_sysop_wiki", "last_sysop_type")}
         return row
 
     # deleted edits only matter for people who are about to be due

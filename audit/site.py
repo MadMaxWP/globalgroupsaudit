@@ -12,7 +12,7 @@ from audit.status import status
 # what the pages show. everything is read at once and kept for a minute,
 # so it's one small read from toolsdb however many people are looking
 keep = 60
-kinds = ("edit", "log", "created", "deleted")
+kinds = ("edit", "log", "created", "deleted", "interface")
 order = {"due": 0, "soon": 1, "incomplete": 2, "active": 3, "excluded": 4}
 
 log = logging.getLogger(__name__)
@@ -106,7 +106,8 @@ def user(name):
         return None
     row = rows[0]
     actions = [{"kind": kind, "at": stamp(row[f"last_{kind}"]), "wiki": row[f"last_{kind}_wiki"],
-                "type": row["last_log_type"] if kind == "log" else None} for kind in kinds]
+                "type": row["last_log_type"] if kind == "log" else None}
+               for kind in kinds if kind != "interface" or any(kind in groups[row["grp"]]["counts"] for row in rows)]
     return with_wikis({
         "name": name,
         "groups": [found | {"rule": rule(found["group"])} for found in people(lambda row: row["name"] == name)],

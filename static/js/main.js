@@ -26,7 +26,7 @@ const App = {
   template: `
 <header>
   <h1>Global groups audit</h1>
-  <p>Find members of global groups who are past the inactivity limit of their group.</p>
+  <p>Find inactive members of global groups.</p>
 </header>
 <main>
   <cdx-tabs v-model:active="active" framed>

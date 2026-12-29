@@ -2,7 +2,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useData } from '../api.js';
 import { CdxButton, CdxField, CdxMessage, CdxSearchInput, CdxSelect, CdxToggleButtonGroup } from '../codex.js';
 import { copy, GroupNotes, Loading, PeopleTable } from '../components.js';
-import { ago, date, full, kindName, kinds, meta, number, plain, ruleText, states } from '../format.js';
+import { accountState, ago, date, full, kindName, kinds, meta, number, plain, ruleText, states, userLink } from '../format.js';
 import { route, setQuery } from '../router.js';
 
 const order = Object.keys(states);
@@ -60,6 +60,9 @@ export const MembersPage = {
         (filters.time === 'all' || !!row.expiry === (filters.time === 'temporary'))).sort(compare(filters.sort));
     });
 
+    // one line for each person, whatever is chosen below
+    const gone = computed(() => Object.values(Object.fromEntries(data.value.people.filter(accountState).map(row => [row.name, row])))
+      .sort((a, b) => a.name.localeCompare(b.name)));
     const inGroup = computed(() => (data.value ? data.value.people.filter(listed) : []));
     const groupItems = computed(() => [{ value: 'all', label: 'All groups' }, ...data.value.groups.map(one => ({ value: one.key, label: one.title }))]);
     const statusItems = computed(() => order.map(state => ({ value: state, label: states[state] + ' (' + number(inGroup.value.filter(row => row.state === state).length) + ')' })));
@@ -92,12 +95,13 @@ export const MembersPage = {
       const text = '{| class="wikitable sortable"\n! User !! Group !! Status !! Last activity !! Inactive from !! Member since\n' + lines.join('\n') + '\n|}';
       copied.value = await copy(text);
     }
-    return { ago, apart, copied, csv, data, error, filters, found, full, group, groupItems, groups, inGroup, kindItems, meta, number, page, ruleText, sort, stale, statusItems, timeItems, updatedAt, wikitext };
+    return { accountState, ago, apart, copied, csv, data, error, filters, found, full, gone, group, groupItems, groups, inGroup, kindItems, meta, number, page, ruleText, sort, stale, statusItems, timeItems, updatedAt, userLink, wikitext };
   },
   template: `
 <loading v-if="!data" :error="error" text="Loading members…"/>
 <template v-else>
   <cdx-message v-if="stale" type="warning">{{ updatedAt ? 'Activity was last updated ' + ago(updatedAt) + ', so people may have been active since.' : 'The data has not been read yet.' }}</cdx-message>
+  <cdx-message v-if="gone.length">Locked or vanished accounts that are still in a group: <template v-for="(row, i) in gone" :key="row.name">{{ i ? ', ' : '' }}<a :href="userLink(row.name)">{{ row.name }}</a> ({{ accountState(row).toLowerCase() }})</template>.</cdx-message>
   <cdx-field class="half">
     <template #label>Global group</template>
     <template #description><template v-if="group">{{ ruleText(group) }} <a :href="meta(group.policy)">Policy</a></template><template v-else>How long someone can be inactive depends on the group.<template v-if="apart"> Only shown when chosen: {{ apart }}.</template></template></template>

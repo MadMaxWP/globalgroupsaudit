@@ -90,7 +90,7 @@ export const MembersPage = {
       const text = '{| class="wikitable sortable"\n! User !! Group !! Status !! Last activity !! Inactive from !! Member since\n' + lines.join('\n') + '\n|}';
       copied.value = await copy(text);
     }
-    return { ago, copied, csv, data, error, filters, found, full, group, groupItems, groups, kindItems, meta, number, page, ruleText, sort, stale, statusItems, timeItems, updatedAt, wikitext };
+    return { ago, copied, csv, data, error, filters, found, full, group, groupItems, groups, inGroup, kindItems, meta, number, page, ruleText, sort, stale, statusItems, timeItems, updatedAt, wikitext };
   },
   template: `
 <loading v-if="!data" :error="error" text="Loading members…"/>
@@ -113,10 +113,11 @@ export const MembersPage = {
   </div>
   <section>
     <h2>{{ group ? group.title : 'Members' }}</h2>
-    <div class="bar">
+    <div v-if="inGroup.length" class="bar">
       <span role="status">{{ number(found.length) }} {{ found.length === 1 ? 'result' : 'results' }}. {{ copied }}</span>
       <template v-if="found.length"><cdx-button @click="csv">Download CSV</cdx-button><cdx-button @click="wikitext">Copy wikitext</cdx-button></template>
     </div>
+    <p v-if="!inGroup.length">This group has no members right now.</p>
     <people-table v-if="found.length" caption="Members" :people="found" :wikis="data.wikis" :groups="group ? null : groups" v-model:sort="sort" v-model:page="page"/>
     <p v-if="updatedAt" class="small">Activity updated <span :title="full(updatedAt)">{{ ago(updatedAt) }}</span>. Check the user's contributions before asking for removal.</p>
   </section>

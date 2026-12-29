@@ -1,7 +1,7 @@
 import calendar
 from datetime import timedelta
 
-from audit.groups import excluded, groups, interface_days, soon_days
+from audit.groups import excluded, groups, soon_days, special, special_days
 
 
 def add_months(when, months):
@@ -23,8 +23,12 @@ def is_excluded(group, name):
     return name in excluded or name.endswith(groups[group].get("exempt", ()))
 
 
+def special_kinds(group):
+    return [kind for kind in special if kind in groups[group]["counts"]]
+
+
 def is_checked(group, activity):
-    if "interface" in groups[group]["counts"] and not activity.get("interface_at"):
+    if any(not activity.get(f"{kind}_at") for kind in special_kinds(group)):
         return False
     return bool(activity.get("checked_at")) and not activity.get("missing")
 
@@ -44,7 +48,7 @@ def status(group, name, since, activity, now):
         state = "soon"
     else:
         state = "due"
-    if last is None and state == "due" and "interface" in groups[group]["counts"] and due and due < now - timedelta(days=interface_days):
+    if last is None and state == "due" and special_kinds(group) and due and due < now - timedelta(days=special_days):
         # there may be an older one than we looked for, so the day isn't known
         due = None
     return {"state": state, "last": last, "kind": kind, "due": due}

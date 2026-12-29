@@ -13,7 +13,7 @@ class ListLooksWrong(Exception):
 def current():
     with replicas.open("centralauth") as central:
         return replicas.rows(central, f"""
-            SELECT gu_id, gu_name, gug_group, gug_expiry FROM global_user_groups JOIN globaluser ON gu_id = gug_user
+            SELECT gu_id, gu_name, gug_group, gug_expiry, gu_locked FROM global_user_groups JOIN globaluser ON gu_id = gug_user
             WHERE gug_group IN ({",".join(["%s"] * len(groups))})
               AND (gug_expiry IS NULL OR gug_expiry > DATE_FORMAT(UTC_TIMESTAMP(), '%%Y%%m%%d%%H%%i%%S'))
             """, tuple(groups))
@@ -38,8 +38,9 @@ def update_dates():
 
 def update():
     found = current()
-    now = {(user, group): expiry for user, _, group, expiry in found}
-    names = {user: name for user, name, _, _ in found}
+    now = {(user, group): expiry for user, _, group, expiry, _ in found}
+    names = {user: name for user, name, *_ in found}
+    locked = {user for user, *_, lock in found if lock}
     with store.open() as cursor:
         cursor.execute("SELECT user_id, grp, since FROM members")
         before = {(row["user_id"], row["grp"]): row["since"] for row in cursor.fetchall()}
@@ -56,7 +57,9 @@ def update():
     since = rights.since_dates(look) if look else {}
     gone = set(before) - set(now)
     with store.open() as cursor:
-        cursor.executemany("INSERT INTO users (id, name) VALUES (%s, %s) ON DUPLICATE KEY UPDATE name = VALUES(name)", list(names.items()))
+        cursor.executemany(
+            "INSERT INTO users (id, name, locked) VALUES (%s, %s, %s) ON DUPLICATE KEY UPDATE name = VALUES(name), locked = VALUES(locked)",
+            [(user, name, user in locked) for user, name in names.items()])
         cursor.executemany(
             "INSERT INTO members (user_id, grp, since, expiry) VALUES (%s, %s, %s, %s) "
             "ON DUPLICATE KEY UPDATE since = COALESCE(since, VALUES(since)), expiry = VALUES(expiry)",

@@ -90,7 +90,7 @@ def updated():
 
 def rule(key):
     group = groups[key]
-    return {name: group[name] for name in ("title", "short", "months", "counts", "policy")} | {"key": key}
+    return {name: group[name] for name in ("title", "short", "months", "counts", "policy", "right", "policy_link")} | {"key": key}
 
 
 def everyone():

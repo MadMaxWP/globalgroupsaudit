@@ -15,7 +15,7 @@ export function ago(at) {
   return 'just now';
 }
 
-// limits are about days, so "1 month ago" is too rough here
+// these dates are about days, so "1 month ago" is too rough here
 export const inDays = at => relative.format(Math.floor((new Date(at) - Date.now()) / 86400000), 'day');
 
 export const states = {

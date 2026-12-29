@@ -110,8 +110,9 @@ def everyone():
 
 
 def tidy(name):
+    # names start with a capital, but not all letters that have one get it in mediawiki (like georgian)
     name = name.replace("_", " ").strip()
-    return name[:1].upper() + name[1:]
+    return name if is_member(name) else name[:1].upper() + name[1:]
 
 
 def is_member(name):

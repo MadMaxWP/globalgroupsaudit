@@ -1,7 +1,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { useData } from '../api.js';
 import { CdxButton, CdxField, CdxMessage, CdxSearchInput, CdxSelect, CdxToggleButtonGroup } from '../codex.js';
-import { Loading, PeopleTable } from '../components.js';
+import { copy, Loading, PeopleTable } from '../components.js';
 import { ago, date, full, kinds, meta, number, plain, ruleText, states } from '../format.js';
 import { route, setQuery } from '../router.js';
 
@@ -88,10 +88,7 @@ export const MembersPage = {
       const lines = found.value.map(row => '|-\n| [[User:' + row.name + '|' + row.name + ']] || ' + groups.value[row.group].title + ' || ' + states[row.state] + ' || ' +
         (row.last ? date(row.last) + ' (' + row.wiki + ')' : '') + ' || ' + date(row.due) + ' || ' + date(row.since));
       const text = '{| class="wikitable sortable"\n! User !! Group !! Status !! Last activity !! Inactive from !! Member since\n' + lines.join('\n') + '\n|}';
-      try {
-        await navigator.clipboard.writeText(text);
-        copied.value = 'Copied.';
-      } catch (e) { copied.value = 'The browser did not allow copying.'; }
+      copied.value = await copy(text);
     }
     return { ago, copied, csv, data, error, filters, found, full, group, groupItems, groups, kindItems, meta, number, page, ruleText, sort, stale, statusItems, timeItems, updatedAt, wikitext };
   },

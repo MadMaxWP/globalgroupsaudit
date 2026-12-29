@@ -54,7 +54,7 @@ class Site(unittest.TestCase):
         self.assertNotIn("secret", self.get("/api/about").text)
 
     def test_pages(self):
-        for url in ("/", "/about", "/user/", "/user/Late_one", "/healthz"):
+        for url in ("/", "/requests", "/about", "/user/", "/user/Late_one", "/healthz"):
             self.assertEqual(self.get(url).status_code, 200)
 
 

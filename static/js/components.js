@@ -1,7 +1,8 @@
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { CdxButton, CdxMessage, CdxProgressIndicator, CdxTable } from './codex.js';
 import { actionLink, date, full, inDays, kinds, shortDate, states, userLink } from './format.js';
 import { phone } from './router.js';
+import { message, sectionLink } from './srp.js';
 
 export const Loading = {
   props: { error: Object, text: String },
@@ -57,4 +58,27 @@ export const PeopleTable = {
   <span>Page {{ now }} of {{ pages }}</span>
   <cdx-button :disabled="now >= pages" @click="$emit('update:page', now + 1)">Next</cdx-button>
 </div>`
+};
+
+export async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return 'Copied.';
+  } catch (e) { return 'The browser did not allow copying.'; }
+}
+
+// the message for one user. requests is what's on SRP, or null when nobody has looked yet
+export const RequestText = {
+  props: { row: Object, rule: Object, wikis: Object, requests: Object },
+  components: { CdxButton },
+  setup(props) {
+    const text = computed(() => message(props.row, props.rule, props.wikis));
+    const status = computed(() => props.requests && props.requests[props.row.name]);
+    const copied = ref('');
+    return { copied, copyText: async () => { copied.value = await copy(text.value); }, sectionLink, status, text };
+  },
+  template: `
+<p v-if="requests"><a v-if="status" :href="sectionLink(row.name)">Already on SRP ({{ status }})</a><template v-else>Not on SRP yet.</template></p>
+<pre class="message">{{ text }}</pre>
+<div class="bar"><cdx-button @click="copyText">Copy</cdx-button><span role="status">{{ copied }}</span></div>`
 };

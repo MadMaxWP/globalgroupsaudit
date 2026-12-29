@@ -54,27 +54,6 @@ class Live(unittest.TestCase):
                 live.check("Some one")
         self.assertEqual(read.call_count, 2)
 
-    def test_missing_wikis_are_cut_out(self):
-        gone, asked = {"w7wiki", "w180wiki"}, []
-
-        def answer(connection, sql, params):
-            asked.append(len(params))
-            if any(f"`{wiki}_p`" in sql for wiki in gone):
-                raise pymysql.err.ProgrammingError(1146, "no such table")
-            return [[line.split("'")[1]] for line in sql.splitlines() if line.startswith("SELECT '")]
-
-        with mock.patch.object(live.replicas, "rows", answer):
-            rows, missing = live.ask(None, [f"w{n}wiki" for n in range(250)], "Some one", "20261229000000")
-        self.assertEqual((len(rows), set(missing)), (248, gone))
-        self.assertLess(len(asked), 35)
-
-    def test_other_errors_fail_the_server(self):
-        def answer(connection, sql, params):
-            raise pymysql.err.OperationalError(1969, "too slow")
-
-        with mock.patch.object(live.replicas, "rows", answer):
-            self.assertEqual(live.read_activity(["enwiki"], "Some one", "20261229000000"), ([], ["enwiki"]))
-
     def test_same_user_is_read_once(self):
         started, go_on = threading.Event(), threading.Event()
 

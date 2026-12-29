@@ -68,7 +68,8 @@ columns = ("""
         ADD COLUMN IF NOT EXISTS last_sysop DATETIME NULL,
         ADD COLUMN IF NOT EXISTS last_sysop_wiki VARCHAR(64) NULL,
         ADD COLUMN IF NOT EXISTS last_sysop_type VARCHAR(64) NULL,
-        ADD COLUMN IF NOT EXISTS sysop_at DATETIME NULL
+        ADD COLUMN IF NOT EXISTS sysop_at DATETIME NULL,
+        ADD COLUMN IF NOT EXISTS wiki_count INT UNSIGNED NULL
     """,)
 
 

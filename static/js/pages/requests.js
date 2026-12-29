@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useData } from '../api.js';
 import { CdxButton, CdxMessage } from '../codex.js';
 import { copy, Loading, RequestText } from '../components.js';
@@ -10,14 +10,16 @@ export const RequestsPage = {
   setup() {
     document.title = 'Requests - Global groups audit';
     const { data, error } = useData('people');
-    const { check, checking, problem, requests } = useRequests();
+    const { check, checkedAt, checking, problem, requests } = useRequests();
     const rules = computed(() => Object.fromEntries(data.value.groups.map(group => [group.key, group])));
     const due = computed(() => data.value.people.filter(row => row.state === 'due' && !rules.value[row.group].apart));
     const apart = computed(() => data.value.groups.filter(group => group.apart).map(group => group.title).join(', '));
     const missing = computed(() => due.value.filter(row => !requests.value || !requests.value[row.name]));
+    // nothing to ask meta when no one is inactive
+    watch(() => data.value && due.value.length, some => { if (some && !requests.value) check(); }, { immediate: true });
     const copied = ref('');
     const copyAll = async () => { copied.value = await copy(missing.value.map(row => message(row, rules.value[row.group], data.value.wikis)).join('\n\n')); };
-    return { ago, apart, check, checking, copied, copyAll, crossActivity, data, date, due, error, guc, missing, problem, requests, rightsLog, rules, srp, userLink };
+    return { ago, apart, check, checkedAt, checking, copied, copyAll, crossActivity, data, date, due, error, guc, missing, problem, requests, rightsLog, rules, srp, userLink };
   },
   template: `
 <loading v-if="!data" :error="error" text="Loading…"/>
@@ -26,9 +28,9 @@ export const RequestsPage = {
   <p>Messages for inactive users, to paste at the end of <a :href="srp + '#Removal_of_access'">Removal of access</a> on SRP.</p>
   <p v-if="apart" class="small">Not listed here, because each user has to be checked by hand: {{ apart }}.</p>
   <div class="bar">
-    <cdx-button :disabled="checking" @click="check">Check SRP</cdx-button>
+    <cdx-button :disabled="checking" @click="check(0)">Check SRP again</cdx-button>
     <cdx-button v-if="due.length > 1" :disabled="!missing.length" @click="copyAll">{{ requests ? 'Copy all not on SRP' : 'Copy all' }} ({{ missing.length }})</cdx-button>
-    <span role="status">{{ copied }}</span>
+    <span role="status">{{ copied || (checking ? 'Checking SRP…' : checkedAt && 'SRP checked ' + ago(checkedAt) + '.') }}</span>
   </div>
   <cdx-message v-if="problem" type="error">{{ problem }}</cdx-message>
   <section v-for="row in due" :key="row.group + row.name">

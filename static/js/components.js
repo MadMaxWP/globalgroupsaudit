@@ -26,7 +26,7 @@ export const PeopleTable = {
         ...(props.hideName ? [] : [{ id: 'name', label: 'User', allowSort }]),
         ...(props.groups && (wide || props.hideName) ? [{ id: 'group', label: 'Group' }] : []),
         { id: 'last', label: 'Last activity', allowSort },
-        { id: 'due', label: 'Limit', allowSort },
+        { id: 'due', label: 'Inactive from', allowSort },
         ...(wide ? [{ id: 'since', label: 'Member since', allowSort }, { id: 'state', label: 'Status', allowSort }] : [])
       ];
     });

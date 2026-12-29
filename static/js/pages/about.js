@@ -13,13 +13,13 @@ export const AboutPage = {
   template: `
 <loading v-if="!data" :error="error" text="Loading…"/>
 <section v-else>
-  <h2>Limits</h2>
+  <h2>Rules</h2>
   <ul><li v-for="group in data.groups" :key="group.key"><a :href="'/?group=' + group.key">{{ group.title }}</a>: {{ ruleText(group) }} <a :href="meta(group.policy)">Policy</a></li></ul>
-  <p>The limit is counted from the last activity, or from the day the user joined the group if that is later. Deleted edits count as edits.</p>
+  <p>The time is counted from the last activity, or from the day the user joined the group if that is later. Deleted edits count as edits.</p>
   <h2>Statuses</h2>
   <ul>
-    <li>Inactive: past the limit.</li>
-    <li>Soon inactive: past the limit in 30 days or less.</li>
+    <li>Inactive: no activity for longer than the policy allows.</li>
+    <li>Soon inactive: will be inactive in 30 days or less.</li>
     <li>Incomplete: looks inactive, but a wiki did not answer, so it has to be checked again.</li>
     <li>Excluded: accounts that need the right whatever their activity.</li>
   </ul>

@@ -21,7 +21,11 @@ footer p { margin: 0; }
 
 .cdx-tab { padding-top: 20px; }
 .cdx-field:not(.cdx-field--is-fieldset), .cdx-field { margin: 0 0 24px; }
-.cdx-typeahead-search, .loading { max-width: 704px; }
+.cdx-typeahead-search { max-width: 704px; }
+.boot { padding: 35vh 16px; text-align: center; }
+.loading { padding: 48px 0; text-align: center; }
+.cdx-toggle-button-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.cdx-toggle-button-group .cdx-toggle-button { margin: 0 !important; border-radius: var(--border-radius-base, 2px); }
 .cdx-typeahead-search *, .row .cdx-text-input__input { min-width: 0; }
 .half { max-width: 480px; }
 .cdx-select-vue, .cdx-select-vue__handle { width: 100%; min-width: 0; }

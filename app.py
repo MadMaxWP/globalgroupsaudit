@@ -8,7 +8,7 @@ from flask import Flask, abort, jsonify, redirect, render_template, request, sen
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from audit import site
+from audit import live, site
 
 folder = Path(__file__).parent
 cdn = os.environ.get("AUDIT_CDN", "https://tools-static.wmflabs.org/cdnjs/ajax/libs")
@@ -64,8 +64,11 @@ def page():
 def answer(data):
     if data is None:
         abort(404)
-    response = jsonify(data)
-    response.headers["Cache-Control"] = "public, max-age=60"
+    return pack(jsonify(data), "public, max-age=60")
+
+
+def pack(response, cache):
+    response.headers["Cache-Control"] = cache
     response.vary.add("Accept-Encoding")
     # the full list is 300 kb, about a tenth of that when packed
     if "gzip" in request.accept_encodings and len(response.data) > 2000:
@@ -100,7 +103,20 @@ def api_people():
 
 @app.get("/api/user/<path:name>")
 def api_user(name):
-    return answer(site.user(name))
+    found = site.user(name)
+    return answer(found and found | {"live": live.enabled})
+
+
+# post, so crawlers don't start one. only for people in the groups, so it can't be used for everyone
+@app.post("/api/check/<path:name>")
+def api_check(name):
+    name = site.tidy(name)
+    if not live.enabled or not site.is_member(name):
+        abort(404)
+    try:
+        return pack(jsonify(live.check(name)), "no-store")
+    except live.Busy:
+        abort(503)
 
 
 @app.get("/api/search")
@@ -126,5 +142,5 @@ def on_error(error):
         app.logger.exception("error on %s", request.path)
     if isinstance(error, HTTPException) and not request.path.startswith("/api/"):
         return error
-    text = {404: "Not found.", 500: "The data could not be read. Please try again in a moment."}.get(code, "Request failed.")
+    text = {404: "Not found.", 503: "Too many checks are running. Please try again in a moment.", 500: "The data could not be read. Please try again in a moment."}.get(code, "Request failed.")
     return (jsonify(error=text) if request.path.startswith("/api/") else text), code

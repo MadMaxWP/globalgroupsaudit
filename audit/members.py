@@ -1,8 +1,9 @@
 from collections import defaultdict
+from datetime import datetime, timezone
 
 from audit import replicas, rights, store
 from audit.groups import groups
-from audit.status import is_excluded, special_kinds
+from audit.status import status
 
 
 class ListLooksWrong(Exception):
@@ -18,11 +19,21 @@ def current():
             """, tuple(groups))
 
 
-def needs_check(row):
-    # nobody has looked at this person yet, or not for what this group counts
-    if row["checked_at"] is None:
-        return True
-    return any(row[f"{kind}_at"] is None for kind in special_kinds(row["grp"])) and not is_excluded(row["grp"], row["name"])
+def needs_check(row, now):
+    # new people, people a wiki didn't answer for, and inactive ones, who may be back
+    return row["checked_at"] is None or status(row["grp"], row["name"], row["since"], row, now)["state"] in ("incomplete", "due")
+
+
+def update_dates():
+    # someone can lose a right and get it back within the hour, so all days are read again once a day
+    with store.open() as cursor:
+        cursor.execute("SELECT u.id, u.name, m.grp FROM users u JOIN members m ON m.user_id = u.id")
+        rows = cursor.fetchall()
+    since = rights.since_dates({row["name"] for row in rows})
+    with store.open() as cursor:
+        cursor.executemany(
+            "UPDATE members SET since = %s WHERE user_id = %s AND grp = %s",
+            [(since[row["name"]][row["grp"]], row["id"], row["grp"]) for row in rows if row["grp"] in since.get(row["name"], {})])
 
 
 def update():
@@ -54,10 +65,11 @@ def update():
         cursor.execute("DELETE FROM users WHERE id NOT IN (SELECT user_id FROM members)")
         cursor.execute("DELETE FROM activity WHERE user_id NOT IN (SELECT user_id FROM members)")
         cursor.execute("""
-            SELECT u.id, u.name, m.grp, a.* FROM users u
+            SELECT u.id, u.name, m.grp, m.since, a.* FROM users u
             JOIN members m ON m.user_id = u.id LEFT JOIN activity a ON a.user_id = u.id""")
-        new = {row["id"]: row["name"] for row in cursor.fetchall() if needs_check(row)}
+        today = datetime.now(timezone.utc).replace(tzinfo=None)
+        check = {row["id"]: row["name"] for row in cursor.fetchall() if needs_check(row, today)}
         cursor.execute("SELECT COUNT(*) AS n FROM members WHERE since IS NULL")
         unknown = cursor.fetchone()["n"]
     note = f"{len(names)} users, {len(set(now) - set(before))} added, {len(gone)} removed, {unknown} without a since date"
-    return note, new
+    return note, check

@@ -2,7 +2,7 @@ import { computed, onMounted, ref } from 'vue';
 import { get } from '../api.js';
 import { CdxButton, CdxField, CdxMessage, CdxTypeaheadSearch } from '../codex.js';
 import { Loading, PeopleTable, RequestText } from '../components.js';
-import { actionLink, ago, full, kinds, meta, rightsLog, userLink } from '../format.js';
+import { actionLink, ago, crossActivity, full, guc, kinds, meta, rightsLog, userLink } from '../format.js';
 import { useRequests } from '../srp.js';
 
 export const UserPage = {
@@ -29,7 +29,7 @@ export const UserPage = {
         if (text === value) results.value = names.map(name => ({ value: name, label: name, url: userLink(name) }));
       } catch (e) { results.value = []; }
     }
-    return { ...useRequests(), actionLink, ago, data, due, error, full, groups, kinds, look, meta, results, rightsLog, shownName };
+    return { ...useRequests(), actionLink, ago, crossActivity, data, due, error, guc, full, groups, kinds, look, meta, results, rightsLog, shownName };
   },
   template: `
 <cdx-field>
@@ -42,7 +42,7 @@ export const UserPage = {
 </cdx-field>
 <section v-if="data">
   <h2>{{ data.name }}</h2>
-  <p><a :href="meta('Special:CentralAuth/' + data.name)">Global account</a> · <a :href="rightsLog(data.name)">Rights log</a> · <a :href="meta('User talk:' + data.name)">Talk page</a></p>
+  <p><a :href="meta('Special:CentralAuth/' + data.name)">Global account</a> · <a :href="rightsLog(data.name)">Rights log</a> · <a :href="guc(data.name)">Global contributions</a> · <a :href="crossActivity(data.name)">CrossActivity</a> · <a :href="meta('User talk:' + data.name)">Talk page</a></p>
   <cdx-message v-if="data.missing.length" type="warning">These wikis did not answer, so newer activity there may be missing: {{ data.missing.join(', ') }}</cdx-message>
   <people-table caption="Global groups" :people="data.groups" :wikis="data.wikis" :groups="groups" hide-name/>
   <h3>Latest activity</h3>

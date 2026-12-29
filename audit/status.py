@@ -1,7 +1,7 @@
 import calendar
 from datetime import timedelta
 
-from audit.groups import excluded, groups, soon_days
+from audit.groups import excluded, groups, interface_days, soon_days
 
 
 def add_months(when, months):
@@ -12,9 +12,21 @@ def add_months(when, months):
 
 def last_action(group, activity):
     # newest thing that counts for the group, as (time, kind). a deleted edit is an edit
-    kinds = groups[group]["counts"] + ("deleted",)
+    kinds = groups[group]["counts"]
+    if "edit" in kinds:
+        kinds += ("deleted",)
     found = [(activity[f"last_{kind}"], kind) for kind in kinds if activity.get(f"last_{kind}")]
     return max(found, default=(None, None))
+
+
+def is_excluded(group, name):
+    return name in excluded or name.endswith(groups[group].get("exempt", ()))
+
+
+def is_checked(group, activity):
+    if "interface" in groups[group]["counts"] and not activity.get("interface_at"):
+        return False
+    return bool(activity.get("checked_at")) and not activity.get("missing")
 
 
 def status(group, name, since, activity, now):
@@ -22,14 +34,17 @@ def status(group, name, since, activity, now):
     # someone who just got the right has the whole period from that day
     start = max((when for when in (last, since) if when), default=None)
     due = start and add_months(start, groups[group]["months"])
-    if name in excluded:
+    if is_excluded(group, name):
         state = "excluded"
     elif due and due > now + timedelta(days=soon_days):
         state = "active"
-    elif activity.get("missing") or not activity.get("checked_at"):
+    elif not is_checked(group, activity):
         state = "incomplete"
     elif due and due > now:
         state = "soon"
     else:
         state = "due"
+    if last is None and state == "due" and "interface" in groups[group]["counts"] and due and due < now - timedelta(days=interface_days):
+        # there may be an older one than we looked for, so the day isn't known
+        due = None
     return {"state": state, "last": last, "kind": kind, "due": due}

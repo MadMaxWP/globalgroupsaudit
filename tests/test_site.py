@@ -34,6 +34,11 @@ class Site(unittest.TestCase):
         self.assertEqual(found["wikis"], {"enwiki": "https://en.wikipedia.org"})
         self.assertIn("activity", found["updated"])
 
+    def test_apart(self):
+        apart = {group["key"]: group["notes"] for group in self.get("/api/people").json["groups"] if group["apart"]}
+        self.assertEqual(list(apart), ["global-interface-editor"])
+        self.assertTrue(apart["global-interface-editor"])
+
     def test_packed(self):
         many = ([member(f"User {n}", n) for n in range(50)], {}, [])
         with mock.patch.object(site, "load", lambda: many):

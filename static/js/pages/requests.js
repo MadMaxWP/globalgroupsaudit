@@ -2,7 +2,7 @@ import { computed, ref } from 'vue';
 import { useData } from '../api.js';
 import { CdxButton, CdxMessage } from '../codex.js';
 import { copy, Loading, RequestText } from '../components.js';
-import { ago, date, userLink } from '../format.js';
+import { ago, crossActivity, date, guc, userLink } from '../format.js';
 import { message, srp, useRequests } from '../srp.js';
 
 export const RequestsPage = {
@@ -16,8 +16,7 @@ export const RequestsPage = {
     const missing = computed(() => due.value.filter(row => !requests.value || !requests.value[row.name]));
     const copied = ref('');
     const copyAll = async () => { copied.value = await copy(missing.value.map(row => message(row, rules.value[row.group], data.value.wikis)).join('\n\n')); };
-    const guc = name => 'https://guc.toolforge.org/?by=date&user=' + encodeURIComponent(name);
-    return { ago, check, checking, copied, copyAll, data, date, due, error, guc, missing, problem, requests, rules, srp, userLink };
+    return { ago, check, checking, copied, copyAll, crossActivity, data, date, due, error, guc, missing, problem, requests, rules, srp, userLink };
   },
   template: `
 <loading v-if="!data" :error="error" text="Loading…"/>
@@ -32,7 +31,7 @@ export const RequestsPage = {
   <cdx-message v-if="problem" type="error">{{ problem }}</cdx-message>
   <section v-for="row in due" :key="row.group + row.name">
     <h3><a :href="userLink(row.name)">{{ row.name }}</a></h3>
-    <p>{{ rules[row.group].title }}, inactive from {{ date(row.due) }}. <a :href="guc(row.name)">Global contributions</a></p>
+    <p>{{ rules[row.group].title }}, inactive from {{ date(row.due) }}. <a :href="guc(row.name)">Global contributions</a> · <a :href="crossActivity(row.name)">CrossActivity</a></p>
     <request-text :row="row" :rule="rules[row.group]" :wikis="data.wikis" :requests="requests"/>
   </section>
   <p v-if="data.updated.activity" class="small">Activity updated {{ ago(data.updated.activity) }}. Check the contributions before posting.</p>

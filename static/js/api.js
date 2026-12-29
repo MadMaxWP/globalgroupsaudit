@@ -1,9 +1,9 @@
 import { onMounted, ref } from 'vue';
 
-export async function get(path) {
+export async function get(path, method = 'GET') {
   let response, data;
   try {
-    response = await fetch('/api/' + path);
+    response = await fetch('/api/' + path, { method });
     data = await response.json();
   } catch (e) {
     throw new Error('The tool did not answer. Please try again in a moment.');

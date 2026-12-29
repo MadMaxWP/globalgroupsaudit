@@ -27,6 +27,14 @@ groups = {
         "old_names": (),
         "policy": "Abuse filter helpers",
     },
+    "abusefilter-maintainer": {
+        "title": "Abuse filter maintainers",
+        "short": "AFM",
+        "months": 6,
+        "counts": ("edit",),
+        "old_names": (),
+        "policy": "Abuse filter maintainers",
+    },
 }
 
 # never due, whatever their activity

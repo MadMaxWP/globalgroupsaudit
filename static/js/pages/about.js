@@ -1,0 +1,34 @@
+import { useData } from '../api.js';
+import { CdxTable } from '../codex.js';
+import { Loading } from '../components.js';
+import { full, meta, ruleText } from '../format.js';
+
+export const AboutPage = {
+  components: { CdxTable, Loading },
+  setup() {
+    document.title = 'About - Global groups audit';
+    const columns = [{ id: 'job', label: 'Update' }, { id: 'started', label: 'Started' }, { id: 'ok', label: 'Result' }];
+    return { ...useData('about'), columns, full, jobs: { members: 'Members', activity: 'Activity' }, meta, ruleText };
+  },
+  template: `
+<loading v-if="!data" :error="error" text="Loading…"/>
+<section v-else>
+  <h2>Limits</h2>
+  <ul><li v-for="group in data.groups" :key="group.key"><a :href="'/?group=' + group.key">{{ group.title }}</a>: {{ ruleText(group) }} <a :href="meta(group.policy)">Policy</a></li></ul>
+  <p>The limit is counted from the last activity, or from the day the user joined the group if that is later. Deleted edits count as edits.</p>
+  <h2>Statuses</h2>
+  <ul>
+    <li>Inactive: past the limit.</li>
+    <li>Soon inactive: past the limit in 30 days or less.</li>
+    <li>Incomplete: looks inactive, but a wiki did not answer, so it has to be checked again.</li>
+    <li>Excluded: accounts that need the right whatever their activity.</li>
+  </ul>
+  <h2>Updates</h2>
+  <p>Members are updated every hour, activity every day at 03:37 UTC. Someone who joins a group is checked within the hour.</p>
+  <cdx-table class="half" caption="Updates" hide-caption :columns="columns" :data="data.runs">
+    <template #item-job="{ item }">{{ jobs[item] || item }}</template>
+    <template #item-started="{ item }">{{ full(item) }}</template>
+    <template #item-ok="{ row }">{{ row.ok ? 'Done' : row.finished ? 'Failed' : 'Running' }}</template>
+  </cdx-table>
+</section>`
+};

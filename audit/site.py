@@ -116,6 +116,7 @@ def user(name):
         "actions": actions,
         "missing": row["missing"].split(",") if row["missing"] else [],
         "checked": stamp(row["checked_at"]),
+        "wiki_count": row["wiki_count"],
     }, [action["wiki"] for action in actions])
 
 

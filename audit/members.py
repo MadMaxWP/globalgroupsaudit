@@ -2,7 +2,7 @@ from collections import defaultdict
 
 from audit import replicas, rights, store
 from audit.groups import groups
-from audit.status import is_excluded
+from audit.status import is_excluded, special_kinds
 
 
 class ListLooksWrong(Exception):
@@ -19,10 +19,10 @@ def current():
 
 
 def needs_check(row):
-    # nobody has looked at this person yet, or not for interface edits
+    # nobody has looked at this person yet, or not for what this group counts
     if row["checked_at"] is None:
         return True
-    return "interface" in groups[row["grp"]]["counts"] and row["interface_at"] is None and not is_excluded(row["grp"], row["name"])
+    return any(row[f"{kind}_at"] is None for kind in special_kinds(row["grp"])) and not is_excluded(row["grp"], row["name"])
 
 
 def update():

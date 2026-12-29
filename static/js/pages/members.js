@@ -2,7 +2,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useData } from '../api.js';
 import { CdxButton, CdxField, CdxMessage, CdxSearchInput, CdxSelect, CdxToggleButtonGroup } from '../codex.js';
 import { copy, Loading, PeopleTable } from '../components.js';
-import { ago, date, full, kinds, meta, number, plain, ruleText, states } from '../format.js';
+import { ago, date, full, kindName, kinds, meta, number, plain, ruleText, states } from '../format.js';
 import { route, setQuery } from '../router.js';
 
 const order = Object.keys(states);
@@ -76,7 +76,7 @@ export const MembersPage = {
 
     function csv() {
       const lines = [['User', 'Group', 'Status', 'Last activity (UTC)', 'Type', 'Wiki', 'Inactive from', 'Member since', 'Expires'],
-        ...found.value.map(row => [row.name, row.group, states[row.state], plain(row.last), kinds[row.kind], row.wiki, plain(row.due), plain(row.since), plain(row.expiry)])];
+        ...found.value.map(row => [row.name, row.group, states[row.state], plain(row.last), kindName(row), row.wiki, plain(row.due), plain(row.since), plain(row.expiry)])];
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob(['\ufeff' + lines.map(line => line.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
       link.download = (group.value ? filters.group : 'global-groups') + '.csv';

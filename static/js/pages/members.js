@@ -1,7 +1,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { useData } from '../api.js';
 import { CdxButton, CdxField, CdxMessage, CdxSearchInput, CdxSelect, CdxToggleButtonGroup } from '../codex.js';
-import { copy, Loading, PeopleTable } from '../components.js';
+import { copy, GroupNotes, Loading, PeopleTable } from '../components.js';
 import { ago, date, full, kindName, kinds, meta, number, plain, ruleText, states } from '../format.js';
 import { route, setQuery } from '../router.js';
 
@@ -24,7 +24,7 @@ function compare(key) {
 const cell = value => '"' + String(value || '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
 
 export const MembersPage = {
-  components: { CdxButton, CdxField, CdxMessage, CdxSearchInput, CdxSelect, CdxToggleButtonGroup, Loading, PeopleTable },
+  components: { CdxButton, CdxField, CdxMessage, CdxSearchInput, CdxSelect, CdxToggleButtonGroup, GroupNotes, Loading, PeopleTable },
   setup() {
     document.title = 'Global groups audit';
     const { data, error } = useData('people');
@@ -50,15 +50,17 @@ export const MembersPage = {
 
     const groups = computed(() => Object.fromEntries(data.value.groups.map(group => [group.key, group])));
     const group = computed(() => data.value && groups.value[filters.group]);
+    const apart = computed(() => data.value.groups.filter(one => one.apart).map(one => one.title).join(', '));
+    const listed = row => (group.value ? row.group === filters.group : !groups.value[row.group].apart);
     const found = computed(() => {
       const text = filters.q.trim().toLowerCase();
-      return data.value.people.filter(row => (!group.value || row.group === filters.group) && filters.status.includes(row.state) &&
+      return data.value.people.filter(row => listed(row) && filters.status.includes(row.state) &&
         (!text || row.name.toLowerCase().includes(text)) &&
         (filters.kind === 'all' || (row.kind || 'none') === filters.kind) &&
         (filters.time === 'all' || !!row.expiry === (filters.time === 'temporary'))).sort(compare(filters.sort));
     });
 
-    const inGroup = computed(() => (data.value ? data.value.people.filter(row => !group.value || row.group === filters.group) : []));
+    const inGroup = computed(() => (data.value ? data.value.people.filter(listed) : []));
     const groupItems = computed(() => [{ value: 'all', label: 'All groups' }, ...data.value.groups.map(one => ({ value: one.key, label: one.title }))]);
     const statusItems = computed(() => order.map(state => ({ value: state, label: states[state] + ' (' + number(inGroup.value.filter(row => row.state === state).length) + ')' })));
     const kindItems = [{ value: 'all', label: 'Any' }, ...Object.entries(kinds).map(([value, label]) => ({ value, label })), { value: 'none', label: 'None found' }];
@@ -90,7 +92,7 @@ export const MembersPage = {
       const text = '{| class="wikitable sortable"\n! User !! Group !! Status !! Last activity !! Inactive from !! Member since\n' + lines.join('\n') + '\n|}';
       copied.value = await copy(text);
     }
-    return { ago, copied, csv, data, error, filters, found, full, group, groupItems, groups, inGroup, kindItems, meta, number, page, ruleText, sort, stale, statusItems, timeItems, updatedAt, wikitext };
+    return { ago, apart, copied, csv, data, error, filters, found, full, group, groupItems, groups, inGroup, kindItems, meta, number, page, ruleText, sort, stale, statusItems, timeItems, updatedAt, wikitext };
   },
   template: `
 <loading v-if="!data" :error="error" text="Loading members…"/>
@@ -98,7 +100,7 @@ export const MembersPage = {
   <cdx-message v-if="stale" type="warning">{{ updatedAt ? 'Activity was last updated ' + ago(updatedAt) + ', so people may have been active since.' : 'The data has not been read yet.' }}</cdx-message>
   <cdx-field class="half">
     <template #label>Global group</template>
-    <template #description><template v-if="group">{{ ruleText(group) }} <a :href="meta(group.policy)">Policy</a></template><template v-else>How long someone can be inactive depends on the group.</template></template>
+    <template #description><template v-if="group">{{ ruleText(group) }} <a :href="meta(group.policy)">Policy</a></template><template v-else>How long someone can be inactive depends on the group.<template v-if="apart"> Only shown when chosen: {{ apart }}.</template></template></template>
     <cdx-select v-model:selected="filters.group" :menu-items="groupItems"/>
   </cdx-field>
   <cdx-field is-fieldset>
@@ -113,6 +115,7 @@ export const MembersPage = {
   </div>
   <section>
     <h2>{{ group ? group.title : 'Members' }}</h2>
+    <group-notes v-if="group" :notes="group.notes"/>
     <div v-if="inGroup.length" class="bar">
       <span role="status">{{ number(found.length) }} {{ found.length === 1 ? 'result' : 'results' }}. {{ copied }}</span>
       <template v-if="found.length"><cdx-button @click="csv">Download CSV</cdx-button><cdx-button @click="wikitext">Copy wikitext</cdx-button></template>

@@ -2,7 +2,7 @@ import { computed, ref } from 'vue';
 import { CdxButton, CdxMessage, CdxProgressIndicator, CdxTable } from './codex.js';
 import { accountState, actionLink, date, full, inDays, kindName, shortDate, states, userLink } from './format.js';
 import { phone } from './router.js';
-import { message, sectionLink } from './srp.js';
+import { sectionLink } from './srp.js';
 
 export const Loading = {
   props: { error: Object, text: String },
@@ -116,16 +116,15 @@ export async function copy(text) {
 
 // the message for one user. requests is what's on SRP, or null when nobody has looked yet
 export const RequestText = {
-  props: { row: Object, rule: Object, wikis: Object, requests: Object },
+  props: { name: String, text: String, requests: Object },
   components: { CdxButton },
   setup(props) {
-    const text = computed(() => message(props.row, props.rule, props.wikis));
-    const status = computed(() => props.requests && props.requests[props.row.name]);
+    const status = computed(() => props.requests && props.requests[props.name]);
     const copied = ref('');
-    return { copied, copyText: async () => { copied.value = await copy(text.value); }, sectionLink, status, text };
+    return { copied, copyText: async () => { copied.value = await copy(props.text); }, sectionLink, status };
   },
   template: `
-<p v-if="requests"><a v-if="status" :href="sectionLink(row.name)">Already on SRP ({{ status }})</a><template v-else>Not on SRP yet.</template></p>
+<p v-if="requests"><a v-if="status" :href="sectionLink(name)">Already on SRP ({{ status }})</a><template v-else>Not on SRP yet.</template></p>
 <pre class="message">{{ text }}</pre>
 <div class="bar"><cdx-button @click="copyText">Copy</cdx-button><span role="status">{{ copied }}</span></div>`
 };

@@ -31,7 +31,7 @@ export const RequestsPage = {
   <cdx-message v-if="problem" type="error">{{ problem }}</cdx-message>
   <section v-for="row in due" :key="row.group + row.name">
     <h3><a :href="userLink(row.name)">{{ row.name }}</a></h3>
-    <p>{{ rules[row.group].title }}, inactive from {{ date(row.due) }}. <a :href="guc(row.name)">Global contributions</a> · <a :href="crossActivity(row.name)">CrossActivity</a></p>
+    <p>{{ rules[row.group].title }}<template v-if="row.due">, inactive from {{ date(row.due) }}</template>. <a :href="guc(row.name)">Global contributions</a> · <a :href="crossActivity(row.name)">CrossActivity</a></p>
     <request-text :row="row" :rule="rules[row.group]" :wikis="data.wikis" :requests="requests"/>
   </section>
   <p v-if="data.updated.activity" class="small">Activity updated {{ ago(data.updated.activity) }}. Check the contributions before posting.</p>

@@ -2,12 +2,14 @@ import { computed, createApp } from 'vue';
 import { CdxTab, CdxTabs } from './codex.js';
 import { AboutPage } from './pages/about.js';
 import { MembersPage } from './pages/members.js';
+import { RequestsPage } from './pages/requests.js';
 import { UserPage } from './pages/user.js';
 import { go, route } from './router.js';
 
 const tabs = [
   { name: 'home', label: 'Members', url: '/' },
-  { name: 'user', label: 'User lookup', url: '/user/' },
+  { name: 'requests', label: 'Requests', url: '/requests' },
+  { name: 'user', label: 'Users', url: '/user/' },
   { name: 'about', label: 'About', url: '/about' }
 ];
 
@@ -15,7 +17,7 @@ const source = 'https://github.com/MadMaxWP/globalgroupsaudit';
 const { commit, logo } = document.getElementById('app').dataset;
 
 const App = {
-  components: { AboutPage, CdxTab, CdxTabs, MembersPage, UserPage },
+  components: { AboutPage, CdxTab, CdxTabs, MembersPage, RequestsPage, UserPage },
   setup() {
     const active = computed({
       get: () => route.value.name,
@@ -33,6 +35,7 @@ const App = {
     <cdx-tab v-for="tab in tabs" :key="tab.name" :name="tab.name" :label="tab.label">
       <template v-if="route.name === tab.name">
         <members-page v-if="tab.name === 'home'" :key="route.query"/>
+        <requests-page v-else-if="tab.name === 'requests'"/>
         <user-page v-else-if="tab.name === 'user'" :key="route.arg" :name="route.arg"/>
         <about-page v-else/>
       </template>

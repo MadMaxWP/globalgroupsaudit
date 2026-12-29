@@ -35,6 +35,6 @@ document.addEventListener('click', event => {
 });
 
 // tables have fewer columns on phones. same width as in app.css
-const narrow = matchMedia('(max-width: 860px)');
+const narrow = matchMedia('(max-width: 940px)');
 export const phone = ref(narrow.matches);
 narrow.addEventListener('change', () => { phone.value = narrow.matches; });

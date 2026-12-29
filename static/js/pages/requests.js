@@ -12,17 +12,19 @@ export const RequestsPage = {
     const { data, error } = useData('people');
     const { check, checking, problem, requests } = useRequests();
     const rules = computed(() => Object.fromEntries(data.value.groups.map(group => [group.key, group])));
-    const due = computed(() => data.value.people.filter(row => row.state === 'due'));
+    const due = computed(() => data.value.people.filter(row => row.state === 'due' && !rules.value[row.group].apart));
+    const apart = computed(() => data.value.groups.filter(group => group.apart).map(group => group.title).join(', '));
     const missing = computed(() => due.value.filter(row => !requests.value || !requests.value[row.name]));
     const copied = ref('');
     const copyAll = async () => { copied.value = await copy(missing.value.map(row => message(row, rules.value[row.group], data.value.wikis)).join('\n\n')); };
-    return { ago, check, checking, copied, copyAll, crossActivity, data, date, due, error, guc, missing, problem, requests, rules, srp, userLink };
+    return { ago, apart, check, checking, copied, copyAll, crossActivity, data, date, due, error, guc, missing, problem, requests, rules, srp, userLink };
   },
   template: `
 <loading v-if="!data" :error="error" text="Loading…"/>
 <p v-else-if="!due.length">No one is inactive right now.</p>
 <template v-else>
   <p>Messages for inactive users, to paste at the end of <a :href="srp + '#Removal_of_access'">Removal of access</a> on SRP.</p>
+  <p v-if="apart" class="small">Not listed here, because each user has to be checked by hand: {{ apart }}.</p>
   <div class="bar">
     <cdx-button :disabled="checking" @click="check">Check SRP</cdx-button>
     <cdx-button v-if="due.length > 1" :disabled="!missing.length" @click="copyAll">{{ requests ? 'Copy all not on SRP' : 'Copy all' }} ({{ missing.length }})</cdx-button>

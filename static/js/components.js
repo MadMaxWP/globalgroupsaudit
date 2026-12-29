@@ -10,6 +10,13 @@ export const Loading = {
   template: `<cdx-message v-if="error" type="error">{{ error.message }}</cdx-message><div v-else class="loading"><cdx-progress-indicator>{{ text }}</cdx-progress-indicator></div>`
 };
 
+// things to check by hand before calling someone inactive
+export const GroupNotes = {
+  props: { notes: Array },
+  components: { CdxMessage },
+  template: `<cdx-message v-if="notes.length" class="notes"><p><strong>Check before asking for removal</strong></p><ul><li v-for="note in notes" :key="note">{{ note }}</li></ul></cdx-message>`
+};
+
 const size = 50;
 
 export const PeopleTable = {

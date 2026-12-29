@@ -41,12 +41,14 @@ def accounts(names):
 
 def make_sets(wikis):
     # wikis on the same server can share a connection
-    slices = defaultdict(list)
+    slices, urls = defaultdict(list), {}
     with replicas.open("meta") as meta:
-        for wiki, server in replicas.rows(meta, "SELECT dbname, slice FROM wiki"):
+        for wiki, server, url in replicas.rows(meta, "SELECT dbname, slice, url FROM wiki"):
             if wiki in wikis:
                 slices[server].append(wiki)
-    return [group[i:i + set_size] for group in slices.values() for i in range(0, len(group), set_size)]
+                if url:
+                    urls[wiki] = url
+    return [group[i:i + set_size] for group in slices.values() for i in range(0, len(group), set_size)], urls
 
 
 def read_set(sql, wikis, people):
@@ -107,7 +109,7 @@ def update(only=None):
         return "nobody to check"
 
     people = accounts(ids)
-    sets = make_sets(people)
+    sets, urls = make_sets(people)
     unlisted = set(people) - {wiki for group in sets for wiki in group}
     found, failed = read(visible, people, sets)
     best = {name: {} for name in ids}
@@ -152,6 +154,7 @@ def update(only=None):
         cursor.executemany(
             f"REPLACE INTO activity ({', '.join(columns)}) VALUES ({', '.join(['%s'] * len(columns))})",
             [[row[column] for column in columns] for row in rows])
+        cursor.executemany("REPLACE INTO wikis (name, url) VALUES (%s, %s)", list(urls.items()))
     note = f"{len(ids)} users on {len(people)} wikis, {len(near)} checked for deleted edits"
     if unlisted:
         note += f". not on the replicas: {', '.join(sorted(unlisted))}"

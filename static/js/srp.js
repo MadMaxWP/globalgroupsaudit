@@ -1,12 +1,14 @@
 // removal requests for Steward requests/Permissions on meta
 import { ref } from 'vue';
-import { date } from './format.js';
+import { accountText, date } from './format.js';
 
 const page = 'Steward requests/Permissions';
 export const srp = 'https://meta.wikimedia.org/wiki/Steward_requests/Permissions';
 
 const periods = { 6: 'six months', 12: 'a year', 24: 'two years' };
 const same = name => { const text = name.replace(/_/g, ' ').trim(); return text.charAt(0).toUpperCase() + text.slice(1); };
+
+const request = (name, text) => '==== ' + name + '@global ====\n{{Sr-request\n |status    = <!--don\'t change this line-->\n |domain    = global\n |user name = ' + name + '\n}}\n' + text + ' Thanks! -- ~~~~';
 
 export function message(row, rule, wikis) {
   // enwiki is written enwikipedia there
@@ -16,8 +18,14 @@ export function message(row, rule, wikis) {
   const last = row.last
     ? what + ' more than ' + (periods[rule.months] || rule.months + ' months') + ' ago at ' + row.last.slice(11, 16) + ', ' + date(row.last) + ' (UTC) on ' + wiki + '.'
     : special ? 'No ' + special + 's in the last year.' : 'No visible activity was found.';
-  return '==== ' + row.name + '@global ====\n{{Sr-request\n |status    = <!--don\'t change this line-->\n |domain    = global\n |user name = ' + row.name + '\n}}\n' +
-    last + '\nPer the [[' + rule.policy_link + '|policy]], ' + rule.right + ' rights should be removed. Thanks! -- ~~~~';
+  return request(row.name, last + '\nPer the [[' + rule.policy_link + '|policy]], ' + rule.right + ' rights should be removed.');
+}
+
+// for an account nobody uses anymore, all groups in one request
+export function goneMessage(rows) {
+  const rights = rows.map(row => row.rule.right);
+  const all = rights.length > 1 ? rights.slice(0, -1).join(', ') + ' and ' + rights[rights.length - 1] : rights[0];
+  return request(rows[0].name, accountText(rows[0]) + ' The ' + all + ' rights are not needed anymore.');
 }
 
 // meta and the browser keep the answer for this many seconds, so opening the page often is one request

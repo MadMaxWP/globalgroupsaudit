@@ -40,6 +40,12 @@ class Site(unittest.TestCase):
             found = {row["name"]: (row["vanished"], row["locked"]) for row in self.get("/api/people").json["people"]}
         self.assertEqual(found, {"Renamed user 1a2b": (True, False), "Some one": (False, True), "Unrenamed user": (False, False)})
 
+    def test_first_letter(self):
+        rows = [member("ლაშა", 5), member("Élan", 5)]
+        with mock.patch.object(site, "load", lambda: (rows, {}, [])):
+            for url in ("ლაშა", "Élan", "élan"):
+                self.assertEqual(self.get("/api/user/" + url).status_code, 200, url)
+
     def test_apart(self):
         apart = {group["key"]: group["notes"] for group in self.get("/api/people").json["groups"] if group["apart"]}
         self.assertEqual(list(apart), ["global-interface-editor"])

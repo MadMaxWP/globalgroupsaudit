@@ -16,12 +16,13 @@ export const AboutPage = {
   <h2>Rules</h2>
   <ul><li v-for="group in data.groups" :key="group.key"><a :href="'/?group=' + group.key">{{ group.title }}</a>: {{ ruleText(group) }} <a :href="meta(group.policy)">Policy</a></li></ul>
   <p>The time is counted from the last activity, or from the day the user joined the group if that is later. Deleted edits count as edits. The Wiki Replicas only show when and where they were made, not the page or the text.</p>
+  <p>An interface edit is an edit in the MediaWiki namespace, or to the CSS, JS or JSON page of another user. They are looked for in the last 400 days.</p>
   <h2>Statuses</h2>
   <ul>
     <li>Inactive: no activity for longer than the policy allows.</li>
     <li>Soon inactive: will be inactive in 30 days or less.</li>
     <li>Incomplete: looks inactive, but a wiki did not answer, so it has to be checked again.</li>
-    <li>Excluded: accounts that need the right whatever their activity.</li>
+    <li>Excluded: accounts the policy does not apply to, like WMF staff with interface rights.</li>
   </ul>
   <h2>Updates</h2>
   <p>Members are updated every hour, activity every day at 03:37 UTC. Someone who joins a group is checked within the hour.</p>

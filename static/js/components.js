@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue';
 import { CdxButton, CdxMessage, CdxProgressIndicator, CdxTable } from './codex.js';
-import { actionLink, date, full, inDays, kinds, shortDate, states, userLink } from './format.js';
+import { actionLink, date, full, inDays, kindName, shortDate, states, userLink } from './format.js';
 import { phone } from './router.js';
 import { message, sectionLink } from './srp.js';
 
@@ -31,16 +31,16 @@ export const PeopleTable = {
         ...(wide ? [{ id: 'since', label: 'Member since', allowSort }, { id: 'state', label: 'Status', allowSort }] : [])
       ];
     });
-    const link = row => actionLink(row.name, row.kind, row.wiki, props.wikis, row.last);
+    const link = row => actionLink(row.name, row.kind, row.wiki, props.wikis, row.last, row.type);
     const day = at => (phone.value ? shortDate(at) : date(at));
-    return { columns, day, full, inDays, kinds, link, now, pages, phone, shown, states, userLink };
+    return { columns, day, full, inDays, kindName, link, now, pages, phone, shown, states, userLink };
   },
   template: `
 <cdx-table :caption="caption" hide-caption :columns="columns" :data="shown" :sort="sort" @update:sort="$emit('update:sort', $event)">
   <template #item-name="{ row }"><a class="uname" :href="userLink(row.name)">{{ row.name }}</a><div v-if="phone" class="small"><span :class="row.state">{{ states[row.state] }}</span><template v-if="groups">, {{ groups[row.group].short }}</template></div></template>
   <template #item-group="{ row }"><span :class="{ nw: !phone }">{{ groups[row.group].title }}</span><div v-if="phone" class="small" :class="row.state">{{ states[row.state] }}</div></template>
   <template #item-last="{ row }">
-    <template v-if="row.last"><span class="nw" :title="full(row.last)">{{ day(row.last) }}</span><div class="small">{{ kinds[row.kind] }} on <a v-if="link(row)" :href="link(row)">{{ row.wiki }}</a><template v-else>{{ row.wiki }}</template></div></template>
+    <template v-if="row.last"><span class="nw" :title="full(row.last)">{{ day(row.last) }}</span><div class="small">{{ kindName(row) }} on <a v-if="link(row)" :href="link(row)">{{ row.wiki }}</a><template v-else>{{ row.wiki }}</template></div></template>
     <template v-else>None found</template>
   </template>
   <template #item-due="{ row }">

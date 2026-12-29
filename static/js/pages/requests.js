@@ -19,7 +19,7 @@ export const RequestsPage = {
     watch(() => data.value && due.value.length, some => { if (some && !requests.value) check(); }, { immediate: true });
     const copied = ref('');
     const copyAll = async () => { copied.value = await copy(missing.value.map(row => message(row, rules.value[row.group], data.value.wikis)).join('\n\n')); };
-    return { accountText, ago, apart, check, checkedAt, checking, copied, copyAll, crossActivity, data, date, due, error, guc, missing, problem, requests, rightsLog, rules, srp, userLink };
+    return { accountText, ago, apart, check, checkedAt, checking, copied, copyAll, crossActivity, data, date, due, error, guc, message, missing, problem, requests, rightsLog, rules, srp, userLink };
   },
   template: `
 <loading v-if="!data" :error="error" text="Loading…"/>
@@ -38,7 +38,7 @@ export const RequestsPage = {
     <p>{{ rules[row.group].title }}<template v-if="row.due">, inactive from {{ date(row.due) }}</template>. <a :href="guc(row.name)">Global contributions</a> · <a :href="crossActivity(row.name)">CrossActivity</a></p>
     <p v-if="accountText(row)">{{ accountText(row) }}</p>
     <p v-if="!row.since">The day they got the right is not known. Check the <a :href="rightsLog(row.name)">rights log</a> first, it may be recent.</p>
-    <request-text :row="row" :rule="rules[row.group]" :wikis="data.wikis" :requests="requests"/>
+    <request-text :name="row.name" :text="message(row, rules[row.group], data.wikis)" :requests="requests"/>
   </section>
   <p v-if="data.updated.activity" class="small">Activity updated {{ ago(data.updated.activity) }}. Check the contributions before posting.</p>
 </template>`

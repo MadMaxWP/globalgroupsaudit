@@ -29,7 +29,7 @@ addEventListener('popstate', () => { route.value = read(); });
 document.addEventListener('click', event => {
   const link = event.target.closest && event.target.closest('a[href]');
   if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-  if (link.origin !== location.origin || link.target || link.hasAttribute('download') || !/^\/(|about|user\/.*)$/.test(link.pathname)) return;
+  if (link.origin !== location.origin || link.target || link.hasAttribute('download') || !/^\/(|requests|about|user\/.*)$/.test(link.pathname)) return;
   event.preventDefault();
   go(link.href);
 });

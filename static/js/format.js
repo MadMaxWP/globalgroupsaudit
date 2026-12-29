@@ -1,0 +1,46 @@
+// dates, words and links. all times are utc
+
+const exact = new Intl.RelativeTimeFormat('en');
+const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+
+export const date = at => (at ? at.slice(0, 10) : '');
+export const full = at => (at ? at.replace('T', ' ').replace('Z', ' UTC') : '');
+export const number = n => n.toLocaleString('en');
+
+export function ago(at) {
+  const seconds = (new Date(at) - Date.now()) / 1000, size = Math.abs(seconds);
+  for (const [unit, length] of [['year', 31557600], ['month', 2629800], ['day', 86400], ['hour', 3600], ['minute', 60]]) {
+    if (size >= length) return exact.format(Math.trunc(seconds / length), unit);
+  }
+  return 'just now';
+}
+
+// limits are about days, so "1 month ago" is too rough here
+export const inDays = at => relative.format(Math.floor((new Date(at) - Date.now()) / 86400000), 'day');
+
+export const states = {
+  due: 'Inactive', soon: 'Soon inactive', incomplete: 'Incomplete', active: 'Active', excluded: 'Excluded'
+};
+
+export const kinds = { edit: 'Edit', log: 'Log action', created: 'New account', deleted: 'Deleted edit' };
+
+export const period = months => (months % 12 ? months + ' months' : months === 12 ? '1 year' : months / 12 + ' years');
+
+export function ruleText(group) {
+  const words = { edit: 'edit', log: 'log action', created: 'new local account' };
+  const what = group.counts.map(kind => words[kind]);
+  return 'Inactive after ' + period(group.months) + ' without an ' + (what.length > 1 ? what.slice(0, -1).join(', ') + ' or ' : '') + what[what.length - 1] + ' on any wiki.';
+}
+
+const title = name => encodeURIComponent(name.replace(/ /g, '_')).replace(/%3A/g, ':').replace(/%2F/g, '/');
+export const meta = page => 'https://meta.wikimedia.org/wiki/' + title(page);
+export const userLink = name => '/user/' + title(name);
+export const rightsLog = name => 'https://meta.wikimedia.org/w/index.php?title=Special:Log&type=gblrights&page=' + title('User:' + name);
+
+// where the action can be seen on its wiki
+export function actionLink(name, kind, wiki, wikis) {
+  if (!wikis[wiki]) return null;
+  if (kind === 'edit') return wikis[wiki] + '/wiki/' + title('Special:Contributions/' + name);
+  if (kind === 'log') return wikis[wiki] + '/wiki/' + title('Special:Log/' + name);
+  return null;
+}

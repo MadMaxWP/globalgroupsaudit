@@ -45,7 +45,7 @@ export const UserPage = {
   <h3>Latest activity</h3>
   <ul>
     <li v-for="action in data.actions" :key="action.kind">{{ kinds[action.kind] }}:
-      <template v-if="action.at">{{ full(action.at) }} on <a v-if="actionLink(data.name, action.kind, action.wiki, data.wikis, action.at)" :href="actionLink(data.name, action.kind, action.wiki, data.wikis, action.at)">{{ action.wiki }}</a><template v-else>{{ action.wiki }}</template><template v-if="action.type"> ({{ action.type }})</template></template>
+      <template v-if="action.at">{{ full(action.at) }} on <a v-if="actionLink(data.name, action.kind, action.wiki, data.wikis, action.at, action.type)" :href="actionLink(data.name, action.kind, action.wiki, data.wikis, action.at, action.type)">{{ action.wiki }}</a><template v-else>{{ action.wiki }}</template><template v-if="action.type"> ({{ action.type }})</template></template>
       <template v-else>{{ action.kind === 'deleted' ? 'none found, or not looked up' : 'none found' }}</template>
     </li>
   </ul>

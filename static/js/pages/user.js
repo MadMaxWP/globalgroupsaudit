@@ -49,7 +49,7 @@ export const UserPage = {
       <template v-else>{{ action.kind === 'deleted' ? 'none found, or not looked up' : 'none found' }}</template>
     </li>
   </ul>
-  <p v-if="data.checked" class="small">Checked <span :title="full(data.checked)">{{ ago(data.checked) }}</span>. Deleted edits are only looked up for people within 60 days of their limit.</p>
+  <p v-if="data.checked" class="small">Checked <span :title="full(data.checked)">{{ ago(data.checked) }}</span>. Deleted edits are only looked up for people who are inactive or will be within 60 days.</p>
 </section>
 <cdx-message v-else-if="error && error.status === 404" type="warning">“{{ shownName }}” is not in an audited group.</cdx-message>
 <loading v-else-if="shownName" :error="error" text="Looking up the user…"/>`

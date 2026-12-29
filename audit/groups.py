@@ -2,6 +2,7 @@
 # months: how long someone can be inactive
 # counts: what is activity for this group: edit, log or created (a new local account)
 # old_names: how the group is written in old rights logs
+# right and policy_link: how they're written in removal requests
 groups = {
     "global-ipblock-exempt": {
         "title": "Global IP block exemption",
@@ -10,6 +11,8 @@ groups = {
         "counts": ("edit", "log", "created"),
         "old_names": (),
         "policy": "Global IP block exemptions",
+        "right": "GIPBE",
+        "policy_link": "Special:PermaLink/30754121",
     },
     "global-rollbacker": {
         "title": "Global rollbackers",
@@ -18,6 +21,8 @@ groups = {
         "counts": ("edit",),
         "old_names": ("global rollback",),
         "policy": "Global rollback",
+        "right": "global rollbacker",
+        "policy_link": "Special:PermaLink/30731360",
     },
     "abusefilter-helper": {
         "title": "Abuse filter helpers",
@@ -26,6 +31,8 @@ groups = {
         "counts": ("edit",),
         "old_names": (),
         "policy": "Abuse filter helpers",
+        "right": "abuse filter helper",
+        "policy_link": "Abuse filter helpers",
     },
     "abusefilter-maintainer": {
         "title": "Abuse filter maintainers",
@@ -34,6 +41,8 @@ groups = {
         "counts": ("edit",),
         "old_names": (),
         "policy": "Abuse filter maintainers",
+        "right": "abuse filter maintainer",
+        "policy_link": "Abuse filter maintainers",
     },
 }
 

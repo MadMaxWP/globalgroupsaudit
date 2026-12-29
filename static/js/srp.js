@@ -20,34 +20,41 @@ export function message(row, rule, wikis) {
     last + '\nPer the [[' + rule.policy_link + '|policy]], ' + rule.right + ' rights should be removed. Thanks! -- ~~~~';
 }
 
+// meta and the browser keep the answer for this many seconds, so opening the page often is one request
+const keep = 300;
+
 // the global requests on the page now, as { user: status }. asked straight from the reader's browser
-export async function readRequests() {
+export async function readRequests(seconds) {
   const query = new URLSearchParams({
-    action: 'query', format: 'json', formatversion: 2, prop: 'revisions', rvprop: 'content', rvslots: 'main', titles: page, origin: '*', maxage: 30, smaxage: 30
+    action: 'query', format: 'json', formatversion: 2, prop: 'revisions', rvprop: 'content', rvslots: 'main', titles: page, curtimestamp: 1, origin: '*', maxage: seconds, smaxage: seconds
   });
-  let text;
+  let text, at;
   try {
     const answer = await (await fetch('https://meta.wikimedia.org/w/api.php?' + query)).json();
     text = answer.query.pages[0].revisions[0].slots.main.content;
+    at = answer.curtimestamp;
   } catch (e) { throw new Error('Meta did not answer. Please try again in a moment.'); }
   const found = {};
   for (const [, inside] of text.replace(/<!--[\s\S]*?-->/g, '').matchAll(/\{\{\s*sr-request\s*\|([\s\S]*?)\n?\s*\}\}/gi)) {
     const field = name => (inside.match(new RegExp('(?:^|\\|)[ \\t]*' + name + '[ \\t]*=[ \\t]*([^|\\n]*)', 'i')) || ['', ''])[1].trim();
     if (field('domain').toLowerCase() === 'global' && field('user name')) found[same(field('user name'))] = field('status').toLowerCase() || 'open';
   }
-  return found;
+  return { at, found };
 }
 
 export const sectionLink = name => srp + '#' + encodeURIComponent((name + '@global').replace(/ /g, '_'));
 
-// for the pages with a "check" button
 export function useRequests() {
-  const requests = ref(null), checking = ref(false), problem = ref('');
-  async function check() {
+  const requests = ref(null), checkedAt = ref(''), checking = ref(false), problem = ref('');
+  async function check(seconds = keep) {
     checking.value = true;
     problem.value = '';
-    try { requests.value = await readRequests(); } catch (e) { problem.value = e.message; }
+    try {
+      const { at, found } = await readRequests(seconds);
+      requests.value = found;
+      checkedAt.value = at;
+    } catch (e) { problem.value = e.message; }
     checking.value = false;
   }
-  return { check, checking, problem, requests };
+  return { check, checkedAt, checking, problem, requests };
 }

@@ -27,7 +27,7 @@ export const AboutPage = {
     <li>Excluded: accounts the policy does not apply to, like WMF staff with interface rights.</li>
   </ul>
   <h2>Updates</h2>
-  <p>Members are updated every hour, activity every day at 03:37 UTC. Inactive, incomplete and new members are checked again every hour.</p>
+  <p>Members are updated every hour, activity every day at 03:37 UTC. Inactive, incomplete and new members are checked again every hour. Below are the member updates of the last day and the activity updates of the last week.</p>
   <cdx-table class="half" caption="Updates" hide-caption :columns="columns" :data="data.runs">
     <template #item-job="{ item }">{{ jobs[item] || item }}</template>
     <template #item-started="{ item }">{{ full(item) }}</template>

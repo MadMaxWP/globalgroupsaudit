@@ -39,6 +39,8 @@ export function ruleText(group) {
 
 const title = name => encodeURIComponent(name.replace(/ /g, '_')).replace(/%3A/g, ':').replace(/%2F/g, '/');
 export const meta = page => 'https://meta.wikimedia.org/wiki/' + title(page);
+export const guc = name => 'https://guc.toolforge.org/?by=date&user=' + encodeURIComponent(name);
+export const crossActivity = name => 'https://crossactivity.toolforge.org/for/' + encodeURIComponent(name);
 export const userLink = name => '/user/' + title(name);
 export const rightsLog = name => 'https://meta.wikimedia.org/w/index.php?title=Special:Log&type=gblrights&page=' + title('User:' + name);
 

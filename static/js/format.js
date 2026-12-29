@@ -21,7 +21,9 @@ export function ago(at) {
 }
 
 // these dates are about days, so "1 month ago" is too rough here
-export const inDays = at => relative.format(Math.floor((new Date(at) - Date.now()) / 86400000), 'day');
+// counted from date to date in utc, like the dates themselves
+const dayNumber = at => Math.floor(new Date(at) / 86400000);
+export const inDays = at => relative.format(dayNumber(at) - dayNumber(Date.now()), 'day');
 
 export const states = {
   due: 'Inactive', soon: 'Soon inactive', incomplete: 'Incomplete', active: 'Active', excluded: 'Excluded'

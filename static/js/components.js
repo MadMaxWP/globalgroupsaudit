@@ -31,7 +31,7 @@ export const PeopleTable = {
         ...(wide ? [{ id: 'since', label: 'Member since', allowSort }, { id: 'state', label: 'Status', allowSort }] : [])
       ];
     });
-    const link = row => actionLink(row.name, row.kind, row.wiki, props.wikis);
+    const link = row => actionLink(row.name, row.kind, row.wiki, props.wikis, row.last);
     const day = at => (phone.value ? shortDate(at) : date(at));
     return { columns, day, full, inDays, kinds, link, now, pages, phone, shown, states, userLink };
   },

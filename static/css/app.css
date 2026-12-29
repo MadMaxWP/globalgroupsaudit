@@ -32,6 +32,7 @@ footer p { margin: 0; }
 .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .bar > span { margin-right: auto; }
+.message { margin: 8px 0; padding: 12px; border: 1px solid var(--border-color-subtle, #c8ccd1); background: var(--background-color-neutral-subtle, #f8f9fa); font-size: .875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pager { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
 .cdx-message { margin: 0 0 20px; }
 .uname { display: inline-block; min-width: 5.5em; font-weight: 700; overflow-wrap: anywhere; }
@@ -45,6 +46,8 @@ footer p { margin: 0; }
 @media (max-width: 940px) {
   #app { padding: 20px 16px; }
   h1 { font-size: 1.5rem; }
+  .cdx-tabs__list { padding: 0; }
+  .cdx-tabs__list .cdx-tabs__list__item { margin: 8px 2px 0; padding: 4px 6px; }
   h2 { font-size: 1.25rem; }
   .row { grid-template-columns: minmax(0, 1fr); }
   .bar > span { flex-basis: 100%; }

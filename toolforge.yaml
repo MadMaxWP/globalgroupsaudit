@@ -4,6 +4,20 @@
 config_version: v1beta1
 source_url: https://raw.githubusercontent.com/MadMaxWP/globalgroupsaudit/main/toolforge.yaml
 components:
+  # https://globalgroupsaudit.toolforge.org
+  web:
+    component_type: continuous
+    build:
+      reuse_from: members
+    run:
+      command: web
+      port: 8000
+      publish: /
+      health_check_http: /healthz
+      replicas: 1
+      cpu: "0.5"
+      memory: 512Mi
+      mount: none
   # who is in the groups, and the activity of people who just joined
   members:
     component_type: scheduled

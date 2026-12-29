@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime
 
-from audit import activity, rights
+from audit import activity, rights, sysops
 from audit.status import add_months, status
 
 now = datetime(2026, 12, 29, 12)
@@ -42,6 +42,14 @@ class Status(unittest.TestCase):
         for name in ("Someone (WMF)", "Someone-WMF"):
             self.assertEqual(state(group, name=name)["state"], "excluded")
             self.assertEqual(state("global-rollbacker", name=name)["state"], "due")
+
+    def test_global_sysop_actions(self):
+        row = ["A", None, "1delete", "2", "3", "4"]
+        self.assertEqual(sysops.used(row, {"global-sysop"}), ("A", ["1delete", "2rollback", "3move", "4interface"]))
+        self.assertEqual(sysops.used(row, {"global-sysop", "global-rollbacker"})[1], ["1delete", "4interface"])
+        self.assertEqual(sysops.used(["A", "rollbacker,bot"] + row[2:], {"global-sysop"})[1], ["1delete", "4interface"])
+        self.assertEqual(sysops.used(["A", "sysop"] + row[2:], {"global-sysop"})[1], [])
+        self.assertEqual(sysops.used(["A", None, None, None, None, None], {"global-sysop"})[1], [])
 
     def test_incomplete_is_never_due(self):
         self.assertEqual(state(last_edit=datetime(2024, 1, 1), missing="enwiki")["state"], "incomplete")

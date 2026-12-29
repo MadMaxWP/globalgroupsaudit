@@ -31,6 +31,18 @@ class Status(unittest.TestCase):
         self.assertEqual(state(since=None, last_edit=datetime(2024, 1, 1))["state"], "due")
         self.assertEqual(state(name="Stwalkerbot")["state"], "excluded")
 
+    def test_interface_editors(self):
+        group = "global-interface-editor"
+        looked = dict(interface_at=now, last_edit=datetime(2026, 12, 1), last_deleted=datetime(2026, 12, 1))
+        self.assertEqual(state(group, last_interface=datetime(2026, 10, 1), **looked)["state"], "active")
+        self.assertEqual(state(group, last_interface=datetime(2026, 5, 1), **looked)["state"], "due")
+        self.assertEqual(state(group, **looked) | {"last": None}, {"state": "due", "last": None, "kind": None, "due": None})
+        self.assertEqual(state(group, since=datetime(2026, 3, 1), **looked)["due"], datetime(2026, 9, 1))
+        self.assertEqual(state(group, last_edit=datetime(2026, 12, 1))["state"], "incomplete")
+        for name in ("Someone (WMF)", "Someone-WMF"):
+            self.assertEqual(state(group, name=name)["state"], "excluded")
+            self.assertEqual(state("global-rollbacker", name=name)["state"], "due")
+
     def test_incomplete_is_never_due(self):
         self.assertEqual(state(last_edit=datetime(2024, 1, 1), missing="enwiki")["state"], "incomplete")
         self.assertEqual(state(last_edit=datetime(2024, 1, 1), checked_at=None)["state"], "incomplete")

@@ -56,6 +56,14 @@ groups = {
         "policy": "Global interface editors",
         "right": "global interface editor",
         "policy_link": "Global interface editors",
+        # only shown to someone who chooses the group, and never in the requests
+        "apart": True,
+        "notes": (
+            "Inactive here does not mean the rights should go. The policy says they may be revoked, so check each user first.",
+            "WMF staff are exempt, but the tool only knows them by (WMF) or -WMF in the name. Check if the user is staff under another name.",
+            "Edits to templates and other protected pages are not counted. Check the global contributions for them.",
+            "Check the rights log for a recent renewal, and ask the user before asking for removal.",
+        ),
     },
     "global-sysop": {
         "title": "Global sysops",

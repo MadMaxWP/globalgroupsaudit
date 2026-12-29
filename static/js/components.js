@@ -67,6 +67,46 @@ export const PeopleTable = {
 </div>`
 };
 
+// what a live check found, one row per wiki
+export const WikiTable = {
+  props: { data: Object },
+  components: { CdxButton, CdxTable },
+  setup(props) {
+    const sort = ref({ last: 'desc' }), page = ref(1);
+    const rows = computed(() => props.data.wikis.filter(row => row.edit || row.log)
+      .map(row => ({ ...row, last: (row.edit || '') > (row.log || '') ? row.edit : row.log })));
+    const sorted = computed(() => {
+      const [key, way] = Object.entries(sort.value).find(([, one]) => one !== 'none') || ['last', 'desc'];
+      const down = way === 'desc' ? -1 : 1;
+      // nothing goes last whichever way it's sorted
+      return [...rows.value].sort((a, b) => (!a[key] || !b[key] ? !a[key] - !b[key] : down * (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0)));
+    });
+    const pages = computed(() => Math.max(1, Math.ceil(sorted.value.length / size)));
+    const shown = computed(() => sorted.value.slice((page.value - 1) * size, page.value * size));
+    const columns = computed(() => [
+      { id: 'wiki', label: 'Wiki', allowSort: true }, { id: 'edit', label: 'Last edit', allowSort: true }, { id: 'log', label: 'Last log action', allowSort: true },
+      ...(phone.value ? [] : [{ id: 'created', label: 'Account created', allowSort: true }, { id: 'groups', label: 'Local groups' }])
+    ]);
+    const link = (row, kind) => actionLink(props.data.name, kind, row.wiki, { [row.wiki]: row.url });
+    const resort = value => { sort.value = value; page.value = 1; };
+    const day = at => (phone.value ? shortDate(at) : date(at));
+    return { columns, day, full, link, page, pages, phone, resort, rows, shown, sort };
+  },
+  template: `
+<cdx-table v-if="rows.length" caption="Wikis" hide-caption :columns="columns" :data="shown" :sort="sort" @update:sort="resort">
+  <template #item-wiki="{ row }">{{ row.wiki }}<div v-if="phone && row.groups.length" class="small">{{ row.groups.join(', ') }}</div></template>
+  <template #item-edit="{ row }"><a v-if="row.edit" class="nw" :href="link(row, 'edit')" :title="full(row.edit)">{{ day(row.edit) }}</a></template>
+  <template #item-log="{ row }"><template v-if="row.log"><a class="nw" :href="link(row, 'log')" :title="full(row.log)">{{ day(row.log) }}</a><div class="small">{{ row.log_type }}</div></template></template>
+  <template #item-created="{ row }"><span v-if="row.created" class="nw" :title="full(row.created)">{{ day(row.created) }}</span></template>
+  <template #item-groups="{ row }">{{ row.groups.join(', ') }}</template>
+</cdx-table>
+<div v-if="pages > 1" class="pager">
+  <cdx-button :disabled="page <= 1" @click="page--">Previous</cdx-button>
+  <span>Page {{ page }} of {{ pages }}</span>
+  <cdx-button :disabled="page >= pages" @click="page++">Next</cdx-button>
+</div>`
+};
+
 export async function copy(text) {
   try {
     await navigator.clipboard.writeText(text);

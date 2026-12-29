@@ -12,7 +12,7 @@ const tabs = [
 ];
 
 const source = 'https://github.com/MadMaxWP/globalgroupsaudit';
-const { commit } = document.getElementById('app').dataset;
+const { commit, logo } = document.getElementById('app').dataset;
 
 const App = {
   components: { AboutPage, CdxTab, CdxTabs, MembersPage, UserPage },
@@ -21,11 +21,11 @@ const App = {
       get: () => route.value.name,
       set: name => { if (name !== route.value.name) go(tabs.find(tab => tab.name === name).url); }
     });
-    return { active, commit, route, source, tabs };
+    return { active, commit, logo, route, source, tabs };
   },
   template: `
 <header>
-  <h1>Global groups audit</h1>
+  <h1><img :src="logo" alt="" width="36" height="36">Global groups audit</h1>
   <p>Find inactive members of global groups.</p>
 </header>
 <main>

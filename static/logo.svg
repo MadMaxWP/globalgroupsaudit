@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="56 40 396 396">
+<style>
+g { fill: none; stroke: #202122; }
+.solid { fill: #202122; stroke: none; }
+@media (prefers-color-scheme: dark) {
+  g { stroke: #eaecf0; }
+  .solid { fill: #eaecf0; }
+}
+</style>
+<mask id="gap" maskUnits="userSpaceOnUse" x="56" y="40" width="396" height="396">
+<path fill="#fff" d="M56 40h396v396H56z"/>
+<circle cx="293" cy="219" r="113"/>
+<path d="M350 278l90 100" stroke="#000" stroke-width="66"/>
+</mask>
+<g mask="url(#gap)">
+<circle cx="254" cy="238" r="175" stroke-width="34"/>
+<path class="solid" d="M133 162h70v66h-70zM133 241h70v66h-70zM209 321h69v55h-69z"/>
+</g>
+<g stroke-linecap="round" stroke-linejoin="round">
+<circle cx="293" cy="219" r="85" stroke-width="28"/>
+<path stroke-width="30" d="M360 293l57 62"/>
+<path stroke-width="25" d="M258 219l26 27 46-56"/>
+</g>
+</svg>

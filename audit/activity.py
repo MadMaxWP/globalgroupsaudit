@@ -2,10 +2,11 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
-from audit import replicas, store
-from audit.groups import groups, interface_days, near_days
+from audit import replicas, store, sysops
+from audit.groups import groups, near_days, special_days
 from audit.status import is_excluded, status
 
+kinds = ("edit", "log", "created", "deleted", "interface", "sysop")
 workers = 4
 # wikis one connection reads before the next set
 set_size = 20
@@ -56,14 +57,16 @@ def accounts(names):
 
 def make_sets(wikis):
     # wikis on the same server can share a connection
-    slices, urls = defaultdict(list), {}
+    slices, urls, closed = defaultdict(list), {}, set()
     with replicas.open("meta") as meta:
-        for wiki, server, url in replicas.rows(meta, "SELECT dbname, slice, url FROM wiki"):
+        for wiki, server, url, is_closed in replicas.rows(meta, "SELECT dbname, slice, url, is_closed FROM wiki"):
             if wiki in wikis:
+                if is_closed:
+                    closed.add(wiki)
                 slices[server].append(wiki)
                 if url:
                     urls[wiki] = url
-    return [group[i:i + set_size] for group in slices.values() for i in range(0, len(group), set_size)], urls
+    return [group[i:i + set_size] for group in slices.values() for i in range(0, len(group), set_size)], urls, closed
 
 
 def read_set(sql, wikis, people):
@@ -103,12 +106,12 @@ def newest(best, name, kind, value, wiki):
 
 def keep_old(row, old, failed):
     # a wiki that didn't answer may still have the newest action we knew about
-    for kind in ("edit", "log", "created", "deleted", "interface"):
+    for kind in kinds:
         then, wiki = old.get(f"last_{kind}"), old.get(f"last_{kind}_wiki")
         if then and wiki in failed and (not row[f"last_{kind}"] or then > row[f"last_{kind}"]):
             row |= {f"last_{kind}": then, f"last_{kind}_wiki": wiki}
-            if kind == "log":
-                row["last_log_type"] = old["last_log_type"]
+            if kind in ("log", "sysop"):
+                row[f"last_{kind}_type"] = old[f"last_{kind}_type"]
 
 
 def read_for(some, sql, people, sets):
@@ -130,7 +133,7 @@ def update(only=None):
         return "nobody to check"
 
     people = accounts(ids)
-    sets, urls = make_sets(people)
+    sets, urls, closed = make_sets(people)
     unlisted = set(people) - {wiki for group in sets for wiki in group}
     found, failed = read(visible, people, sets)
     best = {name: {} for name in ids}
@@ -144,9 +147,12 @@ def update(only=None):
         for name in people[wiki]:
             missing[name].add(wiki)
 
-    editors = {row["name"] for row in members if "interface" in groups[row["grp"]]["counts"] and not is_excluded(row["grp"], row["name"])}
+    def who_counts(kind):
+        return {row["name"] for row in members if kind in groups[row["grp"]]["counts"] and not is_excluded(row["grp"], row["name"])}
+
+    since = (now - timedelta(days=special_days)).strftime("%Y%m%d%H%M%S")
+    editors = who_counts("interface")
     if editors:
-        since = (now - timedelta(days=interface_days)).strftime("%Y%m%d%H%M%S")
         found, bad = read_for(editors, interface.replace("{since}", since), people, sets)
         for wiki, some in found.items():
             for name, *times in some:
@@ -157,14 +163,40 @@ def update(only=None):
                 missing[name].add(wiki)
         failed |= bad
 
+    admins = who_counts("sysop")
+    if admins:
+        global_groups = defaultdict(set)
+        for row in members:
+            global_groups[row["name"]].add(row["grp"])
+        try:
+            # closed wikis aren't in the list, but global sysops still clean up there
+            theirs = sysops.wikis() | closed
+        except (OSError, ValueError, KeyError, IndexError) as error:
+            # without the list nobody can be called inactive
+            failed["global sysop wikis"] = str(error)
+            for name in admins:
+                missing[name].add("metawiki")
+        else:
+            sql = sysops.actions.replace("{since}", since).replace("{now}", now.strftime("%Y%m%d%H%M%S"))
+            found, bad = read_for(admins, sql, {wiki: names for wiki, names in people.items() if wiki in theirs}, sets)
+            for wiki, some in found.items():
+                for row in some:
+                    name, values = sysops.used(row, global_groups[row[0]])
+                    for value in values:
+                        newest(best, name, "sysop", value, wiki)
+            for wiki in bad:
+                for name in admins & set(people[wiki]):
+                    missing[name].add(wiki)
+            failed |= bad
+
     def row_for(name):
         row = {"user_id": ids[name], "checked_at": now, "missing": ",".join(sorted(missing[name])) or None,
-               "interface_at": now if name in editors else None}
-        for kind in ("edit", "log", "created", "deleted", "interface"):
+               "interface_at": now if name in editors else None, "sysop_at": now if name in admins else None}
+        for kind in kinds:
             then, wiki, extra = best[name].get(kind, (None, None, None))
             row |= {f"last_{kind}": replicas.when(then), f"last_{kind}_wiki": wiki}
-            if kind == "log":
-                row["last_log_type"] = extra
+            if kind in ("log", "sysop"):
+                row[f"last_{kind}_type"] = extra
         keep_old(row, old.get(ids[name], {}), missing[name])
         return row
 
@@ -192,6 +224,8 @@ def update(only=None):
     note = f"{len(ids)} users on {len(people)} wikis, {len(near)} checked for deleted edits"
     if editors:
         note += f", {len(editors)} for interface edits"
+    if admins:
+        note += f", {len(admins)} for global sysop actions"
     if unlisted:
         note += f". not on the replicas: {', '.join(sorted(unlisted))}"
     if failed:

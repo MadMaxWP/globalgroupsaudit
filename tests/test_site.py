@@ -12,7 +12,7 @@ now = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 
 def member(name, days, group="global-ipblock-exempt"):
     row = {f"last_{kind}{end}": None for kind in site.kinds for end in ("", "_wiki")}
-    return row | {"name": name, "grp": group, "since": None, "expiry": None, "missing": None, "checked_at": now, "interface_at": None, "sysop_at": None, "last_sysop_type": None,
+    return row | {"name": name, "grp": group, "since": None, "expiry": None, "missing": None, "checked_at": now, "interface_at": None, "sysop_at": None, "last_sysop_type": None, "wiki_count": 3,
                   "last_log_type": None, "last_edit": now - timedelta(days=days), "last_edit_wiki": "enwiki"}
 
 

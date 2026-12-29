@@ -59,6 +59,14 @@ tables = (
     """,
 )
 
+# added later
+columns = ("""
+    ALTER TABLE activity
+        ADD COLUMN IF NOT EXISTS last_interface DATETIME NULL,
+        ADD COLUMN IF NOT EXISTS last_interface_wiki VARCHAR(64) NULL,
+        ADD COLUMN IF NOT EXISTS interface_at DATETIME NULL
+    """,)
+
 
 @contextmanager
 def open():
@@ -74,5 +82,5 @@ def open():
 
 def make_tables():
     with open() as cursor:
-        for table in tables:
+        for table in tables + columns:
             cursor.execute(table)

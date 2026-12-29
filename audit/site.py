@@ -32,7 +32,13 @@ def read():
         members = [row for row in cursor.fetchall() if row["grp"] in groups]
         cursor.execute("SELECT name, url FROM wikis")
         wikis = {row["name"]: row["url"] for row in cursor.fetchall()}
-        cursor.execute("SELECT job, started_at, finished_at, ok, note FROM runs ORDER BY id DESC LIMIT 60")
+        # and always the last good one of each job, however old it is
+        cursor.execute("""
+            SELECT job, started_at, finished_at, ok, note FROM runs
+            WHERE started_at > UTC_TIMESTAMP() - INTERVAL 1 DAY
+              OR (job = 'activity' AND started_at > UTC_TIMESTAMP() - INTERVAL 7 DAY)
+              OR id IN (SELECT MAX(id) FROM runs WHERE ok = 1 GROUP BY job)
+            ORDER BY id DESC""")
         runs = cursor.fetchall()
     return members, wikis, runs
 
@@ -130,4 +136,4 @@ def about():
     # the note of a run can name servers, so only say how it went
     runs = [{"job": run["job"], "started": stamp(run["started_at"]), "finished": stamp(run["finished_at"]), "ok": run["ok"]}
             for run in load()[2]]
-    return {"groups": [rule(key) for key in groups], "runs": runs[:20], "updated": updated()}
+    return {"groups": [rule(key) for key in groups], "runs": runs, "updated": updated()}

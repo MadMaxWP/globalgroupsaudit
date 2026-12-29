@@ -27,7 +27,7 @@ def stamp(when):
 def read():
     with store.open() as cursor:
         cursor.execute("""
-            SELECT u.name, m.grp, m.since, m.expiry, a.* FROM members m
+            SELECT u.name, u.locked, m.grp, m.since, m.expiry, a.* FROM members m
             JOIN users u ON u.id = m.user_id LEFT JOIN activity a ON a.user_id = m.user_id""")
         members = [row for row in cursor.fetchall() if row["grp"] in groups]
         cursor.execute("SELECT name, url FROM wikis")
@@ -64,6 +64,9 @@ def person(row, now):
     return {
         "name": row["name"],
         "group": row["grp"],
+        "locked": bool(row["locked"]),
+        # what someone is renamed to when they ask to vanish
+        "vanished": row["name"].startswith("Renamed user"),
         "state": found["state"],
         "last": stamp(found["last"]),
         "kind": kind,

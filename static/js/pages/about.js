@@ -16,7 +16,9 @@ export const AboutPage = {
   <h2>Rules</h2>
   <ul><li v-for="group in data.groups" :key="group.key"><a :href="'/?group=' + group.key">{{ group.title }}</a>: {{ ruleText(group) }} <a :href="meta(group.policy)">Policy</a></li></ul>
   <p>The time is counted from the last activity, or from the day the user joined the group if that is later. Deleted edits count as edits. The Wiki Replicas only show when and where they were made, not the page or the text.</p>
-  <p>An interface edit is an edit in the MediaWiki namespace, or to the CSS, JS or JSON page of another user. They are looked for in the last 400 days.</p>
+  <p>An interface edit is an edit in the MediaWiki namespace, or to the CSS, JS or JSON page of another user.</p>
+  <p>For global sysops, admin actions and interface edits count on wikis where global sysops have access and the user is not a local admin. Rollbacks and moves without a redirect only count if the user is not a local or global rollbacker, because those groups can do them too.</p>
+  <p>Interface edits and global sysop actions are looked for in the last 400 days.</p>
   <h2>Statuses</h2>
   <ul>
     <li>Inactive: no activity for longer than the policy allows.</li>

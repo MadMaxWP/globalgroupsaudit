@@ -87,7 +87,3 @@ def normalize(raw):
     if not isinstance(val, dict):
         return {"raw": str(val)}
     return val
-
-
-def to_json(raw):
-    return json.dumps(normalize(raw), ensure_ascii=False)

@@ -25,6 +25,9 @@ export function ago(at) {
 const dayNumber = at => Math.floor(new Date(at) / 86400000);
 export const inDays = at => relative.format(dayNumber(at) - dayNumber(Date.now()), 'day');
 
+export const accountState = row => [row.vanished && 'Vanished', row.locked && 'Locked'].filter(Boolean).join(', ');
+export const accountText = row => row.vanished ? 'This user has vanished' + (row.locked ? ' and the account is globally locked.' : '.') : row.locked ? 'This account is globally locked.' : '';
+
 export const states = {
   due: 'Inactive', soon: 'Soon inactive', incomplete: 'Incomplete', active: 'Active', excluded: 'Excluded'
 };
